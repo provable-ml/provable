@@ -138,6 +138,9 @@ MODEL VERIFICATION
           loss has a range)
   0.12.1  the S2 gate tests a basis of the forward core: a member with no
           identified partial effect on S2 is dropped untested and reported
+  0.13.0  the harvested cuts come from an engine fitted on S1 only
+          (harvest_rows); the claims table carries the selective
+          intervals; a model with a categorical split is refused (R-10)
 ==============================================================================
 ```
 
