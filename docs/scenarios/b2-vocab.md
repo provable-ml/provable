@@ -51,7 +51,7 @@ b>=-0.429925 cut -0.301789 -0.421740 -0.181838  -4.935223 8.921167e-07
 
 Two mechanics worth knowing before you flip flags on your own data:
 
-- **Flags off is byte-identical to v0.1.** All v0.2 vocabulary extensions (`le_cuts`, `band_conj`, engine path harvest) default off; when off, claims, report dict, and printed report are unchanged. Certified history doesn't move under your feet.
+- **Flags off changes nothing.** All v0.2 vocabulary extensions (`le_cuts`, `band_conj`, engine path harvest) default off. When off, claims, report dict, and printed report are those of a run without them. The harvest of a default run did change once, with [harvest rows](../manual/sieve.md#harvest-rows).
 - **A denser vocabulary needs the dedup.** `le_cuts` mirrors every `>=` cut as a `<=` twin (exact complements), and dense near-duplicates are how a family's S2 evidence gets split and killed ([B1's missing x23](b1-claims.md#where-is-x23) is that failure mode in the wild). `core_dedup_r` admits one representative per near-duplicate family at the core; the flags are designed to be used together.
 
 **The diagnosis this page trains:** when the honest model underperforms, there are two different diseases: the lawful [toll](../glossary.md#toll) of certification, and a vocabulary that cannot span the signal. They have different fixes (more data vs. a richer dictionary), and the report's theory panel and [dark-mass ledger](b4-darkmass.md) tell you which one you have. Here the disease was vocabulary, and two flags cured it.

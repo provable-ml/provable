@@ -21,7 +21,7 @@ LIMITS = [
     'Missing-value routing of ORIGINAL trees is not modeled by the transported spectrum; appended trees route NaN to the fail leaf. Audit assumes NaN-free inputs (R-07 declared).',
 ]
 
-REFUSAL_CODES = {'R-01': 'nothing certifiable at the agreed FDR budget (k = 0)', 'R-02': 'reserved certification split too small', 'R-03': 'expansion above exact-enumeration cap', 'R-04': 'pattern off the representable lattice', 'R-05': 'feature not present in the model', 'R-06': 'probe budget exceeded', 'R-07': 'missing values present; transported audit not defined', 'R-08': 'unsupported clause kind', 'R-09': 'objective link unmapped; transported constant would be wrong'}
+REFUSAL_CODES = {'R-01': 'nothing certifiable at the agreed FDR budget (k = 0)', 'R-02': 'reserved certification split too small', 'R-03': 'expansion above exact-enumeration cap', 'R-04': 'pattern off the representable lattice', 'R-05': 'feature not present in the model', 'R-06': 'probe budget exceeded', 'R-07': 'missing values present; transported audit not defined', 'R-08': 'unsupported clause kind', 'R-09': 'objective link unmapped; transported constant would be wrong', 'R-10': 'categorical split present; transported spectrum reads numeric thresholds only'}
 
 
 def canonical(obj): return json.dumps(obj, sort_keys=True, separators=(',', ':'), default=_num)

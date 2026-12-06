@@ -33,7 +33,14 @@ an Instrument, its Limits, and its Laws' (2026) as a single practical tool:
               cross-instrument pedigree, not recomputed here.
 
 Claims are quoted from the single S2 pass over the forward core (selection-conditional);
-the halo asserts nothing at atom level. The forward core is conditioned on S1 only, so
+the halo asserts nothing at atom level. Each claim carries two intervals: the marginal 95%
+pair (ci_lo, ci_hi), which under-covers on a selected set, and the selective pair
+(ci_lo_sel, ci_hi_sel) at alpha_sel = khat*q/m over the tested family, which holds the
+false coverage rate of the certified set at q (Benjamini and Yekutieli 2005). The printed
+report quotes the selective pair. The support of every atom is fixed without the S2
+outcomes: the CART cuts, the sieve and the forward core read S1, and the harvested cuts
+are taken from a second engine fitted on S1 only (harvest_rows), not from the engine,
+which is fitted on S1 + S2. The forward core is conditioned on S1 only, so
 before the S2 pass it is reduced to a basis on S2: a member that is constant on S2, or an
 exact combination of the intercept and earlier members there, has no identified partial
 effect, is dropped untested and is reported (cert_basis_tol). A core of full column rank
@@ -64,7 +71,7 @@ from plotly.subplots import make_subplots
 class CertifiedDiscovery:
     """One object = one run of the instrument plus its baselines and diagnostics on a dataset."""
 
-    def __init__(self, fdr_q=0.10, rounds=4, damping=0.5, entry_t=2.0, entry_cap=300, core_cap=120, core_tmin=1.0, union_ridge=1.0, guard_v=1e-3, n_cuts=8, forced_cuts=None, cart_cuts=True, cart_depth=3, cart_leaf_frac=0.015, max_onehot=12, n_harvest=40, interactions=True, n_parents=12, n_children=30, conj_shadow=0.9, prune_support=0.005, prune_dup_r=0.98, halo='auto', halo_u=2.0, halo_dof_frac=0.02, refit_scope='train', test_frac=0.25, s2_frac=0.5, stability_reps=0, family_r=0.6, invariant_freq=0.9, xgb_params=None, seed=0, verbose=True, le_cuts=False, band_conj=False, n_path_harvest=0, path_depth=3, path_per_set=3, core_dedup_r=None, *, cert_basis_tol=1e-6):
+    def __init__(self, fdr_q=0.10, rounds=4, damping=0.5, entry_t=2.0, entry_cap=300, core_cap=120, core_tmin=1.0, union_ridge=1.0, guard_v=1e-3, n_cuts=8, forced_cuts=None, cart_cuts=True, cart_depth=3, cart_leaf_frac=0.015, max_onehot=12, n_harvest=40, interactions=True, n_parents=12, n_children=30, conj_shadow=0.9, prune_support=0.005, prune_dup_r=0.98, halo='auto', halo_u=2.0, halo_dof_frac=0.02, refit_scope='train', test_frac=0.25, s2_frac=0.5, stability_reps=0, family_r=0.6, invariant_freq=0.9, xgb_params=None, seed=0, verbose=True, le_cuts=False, band_conj=False, n_path_harvest=0, path_depth=3, path_per_set=3, core_dedup_r=None, *, cert_basis_tol=1e-6, harvest_rows='s1'):
         self.fdr_q, self.rounds, self.damping = fdr_q, rounds, damping
         self.entry_t, self.entry_cap, self.core_cap, self.core_tmin = entry_t, entry_cap, core_cap, core_tmin
         self.union_ridge, self.guard_v = union_ridge, guard_v
@@ -117,6 +124,22 @@ class CertifiedDiscovery:
         #                  (cert_dropped_, core_full_). A core of full column rank on S2 is
         #                  untouched: the run is byte-identical to the unreduced pass.
         self.cert_basis_tol = cert_basis_tol
+        # harvest rows ('s1' is the default, 'train' restores the harvest of 0.12.1 and earlier):
+        #   harvest_rows   the rows whose outcomes the harvested cuts and paths may read. The
+        #                  engine is fitted on S1 + S2, so a threshold taken from its trees is
+        #                  a function of the S2 outcomes, the rows the gate then tests on, and
+        #                  a null atom built on such a threshold reaches the gate with an
+        #                  inflated statistic. With 's1' the harvest is taken from a second
+        #                  engine, same parameters, fitted on S1 only (harvest_engine_). The
+        #                  engine itself, its predictions and its benchmark row are unchanged.
+        #                  Every atom's support is then fixed without the S2 outcomes, as it
+        #                  already was for the CART cuts, the sieve and the forward core. With
+        #                  'train' the harvest reads the engine as before: the report says so,
+        #                  and the FDR statement does not cover harvested atoms or the
+        #                  conjunctions built on them. A run with n_harvest=0 and
+        #                  n_path_harvest=0 fits no second engine and is unchanged.
+        if harvest_rows not in ('s1', 'train'): raise ValueError("harvest_rows must be 's1' or 'train'")
+        self.harvest_rows = harvest_rows
 
     # ------------------------------------------------------------------ statics
     @staticmethod
@@ -179,20 +202,40 @@ class CertifiedDiscovery:
         return self.report_
 
     # ------------------------------------------------------------------ engine
+    def _xgb_fit(self, rows, strict=True):
+        """One early-stopped xgboost fit of the raw features on the given rows, 15% of them
+        carved for the stopping rule. With strict=False a binary outcome with one class on
+        the fitting rows returns None instead of handing xgboost a fit it refuses."""
+        rngv = np.random.default_rng(9000 + self.seed)
+        pv = rngv.permutation(len(rows)); nval = max(1, int(round(0.15 * len(rows))))
+        iv, it = rows[pv[:nval]], rows[pv[nval:]]
+        if not strict and self.binary_ and len(np.unique(self.y[it])) < 2: return None
+        params = dict(n_estimators=600, learning_rate=0.05, max_depth=6, subsample=0.8, colsample_bytree=0.8, reg_lambda=1.0, tree_method='hist', random_state=9000 + self.seed, n_jobs=-1, early_stopping_rounds=50, eval_metric='logloss' if self.binary_ else 'rmse')
+        if self.xgb_params: params.update(self.xgb_params)
+        m = XGBClassifier(**params) if self.binary_ else XGBRegressor(**params)
+        m.fit(self._Xd.iloc[it], self.y[it], eval_set=[(self._Xd.iloc[iv], self.y[iv])], verbose=False)
+        return m
+
     def _fit_engine(self):
         Xd = pd.get_dummies(self.X_, dtype=float)
         Xd.columns = [str(c).replace('<', 'lt').replace('[', '(').replace(']', ')') for c in Xd.columns]
         self._Xd = Xd
-        tr = self.idx_train
-        rngv = np.random.default_rng(9000 + self.seed)
-        pv = rngv.permutation(len(tr)); nval = max(1, int(round(0.15 * len(tr))))
-        iv, it = tr[pv[:nval]], tr[pv[nval:]]
-        params = dict(n_estimators=600, learning_rate=0.05, max_depth=6, subsample=0.8, colsample_bytree=0.8, reg_lambda=1.0, tree_method='hist', random_state=9000 + self.seed, n_jobs=-1, early_stopping_rounds=50, eval_metric='logloss' if self.binary_ else 'rmse')
-        if self.xgb_params: params.update(self.xgb_params)
-        m = XGBClassifier(**params) if self.binary_ else XGBRegressor(**params)
-        m.fit(Xd.iloc[it], self.y[it], eval_set=[(Xd.iloc[iv], self.y[iv])], verbose=False)
+        m = self._xgb_fit(self.idx_train)
         self.engine_pred_ = (m.predict_proba(Xd)[:, 1] if self.binary_ else m.predict(Xd)).astype(float)
         self.engine_ = m
+        self._fit_harvest_engine()
+
+    def _fit_harvest_engine(self):
+        """The engine the harvest reads (see harvest_rows): a second fit on S1 only by default,
+        the engine itself under harvest_rows='train', None when nothing is to be harvested."""
+        self.harvest_engine_, self.harvest_note_ = None, None
+        if self.n_harvest <= 0 and self.n_path_harvest <= 0: return
+        if self.harvest_rows == 'train':
+            self.harvest_engine_ = self.engine_
+            self.harvest_note_ = "harvest_rows='train': harvested thresholds come from the engine fitted on S1 + S2 and read the S2 outcomes. The FDR statement does not cover harvested atoms or the conjunctions built on them"
+            return
+        self.harvest_engine_ = self._xgb_fit(self.idx_s1, strict=False)
+        if self.harvest_engine_ is None: self.harvest_note_ = 'no harvest: the outcome has one class on the S1 fitting rows, so no second engine was fitted'
 
     # ------------------------------------------------------------------ dictionary
     def _build_dictionary(self):
@@ -234,8 +277,8 @@ class CertifiedDiscovery:
                 if cnt >= self.max_onehot: break
                 if f < self.prune_support or f > 1 - self.prune_support: continue
                 base.append(dict(kind='eq', col=c, val=v, name=f'{c}=={v}', src='onehot')); cnt += 1
-        if self.n_harvest > 0:
-            tdf = self.engine_.get_booster().trees_to_dataframe()
+        if self.n_harvest > 0 and self.harvest_engine_ is not None:
+            tdf = self.harvest_engine_.get_booster().trees_to_dataframe()
             tdf = tdf[tdf['Feature'].isin(num_cols) & tdf['Split'].notna()]
             if len(tdf):
                 g = tdf.groupby(['Feature', 'Split'])['Gain'].sum().sort_values(ascending=False)
@@ -247,8 +290,8 @@ class CertifiedDiscovery:
                     base.append(dict(kind='ge', col=c, thr=float(thr), name=f'{c}>={float(thr):g}', src='harvest')); added += 1
         if self.le_cuts:
             base += [dict(kind='le', col=s['col'], thr=s['thr'], name=f"{s['col']}<={s['thr']:g}", src=s['src']) for s in base if s['kind'] == 'ge']
-        if self.n_path_harvest > 0:
-            tdf = self.engine_.get_booster().trees_to_dataframe()
+        if self.n_path_harvest > 0 and self.harvest_engine_ is not None:
+            tdf = self.harvest_engine_.get_booster().trees_to_dataframe()
             nodes_all = {r.ID: r for r in tdf.itertuples()}
             paths = {}
             for tid in tdf['Tree'].unique():
@@ -642,17 +685,22 @@ class CertifiedDiscovery:
     def _assemble(self):
         res, sel = self.core_res_, self.cert_sel_
         rows = []
+        self.alpha_sel_ = None
         if res is not None and sel.any():
             par = np.asarray(res.params)[1:]; se = np.asarray(res.bse)[1:]
             tv = np.asarray(res.tvalues)[1:]; pv = np.asarray(res.pvalues)[1:]
             ci = np.asarray(res.conf_int())[1:]
+            self.alpha_sel_ = float(self.khat_ * self.fdr_q / len(self.core_))
+            cis = np.asarray(res.conf_int(alpha=self.alpha_sel_))[1:]
             for pos in np.where(sel)[0]:
                 j = self.core_[pos]; sd = float(self._sd[j])
-                row = dict(atom=self.atom_names_[j], src=self.atom_src_[j], depth=int(self.atom_depth_[j]), effect=par[pos] / sd, ci_lo=ci[pos, 0] / sd, ci_hi=ci[pos, 1] / sd, t=float(tv[pos]), p=float(pv[pos]), atom_id=int(j))
+                row = dict(atom=self.atom_names_[j], src=self.atom_src_[j], depth=int(self.atom_depth_[j]), effect=par[pos] / sd, ci_lo=ci[pos, 0] / sd, ci_hi=ci[pos, 1] / sd, ci_lo_sel=cis[pos, 0] / sd, ci_hi_sel=cis[pos, 1] / sd, t=float(tv[pos]), p=float(pv[pos]), atom_id=int(j))
                 if self.stab_ and j in self.stab_['tiers']: row.update({k2: self.stab_['tiers'][j][k2] for k2 in ('f_A', 'f_F', 'tier')})
                 rows.append(row)
         self.claims_ = pd.DataFrame(rows).sort_values('p').reset_index(drop=True) if rows else pd.DataFrame()
         self.report_ = dict(setup=dict(n=len(self.y), n_s1=len(self.idx_s1), n_s2=len(self.idx_s2), n_test=len(self.idx_test), P=self.P_, dict_counts=self.dict_counts_, task='binary (LPM)' if self.binary_ else 'regression', seed=self.seed, refit_scope=self.refit_scope), trace=self.trace_, certification=dict(pool=self.P_, union=len(self.union_), core=len(self.core_), k=len(self.certified_), khat=self.khat_, q=self.fdr_q), performance=self.perf_, halo={k2: self.halo_[k2] for k2 in ('mode', 'reason', 'dof', 'lam', 'share', 'nsig')}, diagnostics=self.diag_, claims=self.claims_.to_dict('records'), stability=(dict(B=self.stab_['B'], sizes=self.stab_['sizes']) if self.stab_ else None), elapsed_s=self.elapsed_)
+        if self.harvest_note_: self.report_['setup']['harvest'] = dict(rows=self.harvest_rows, note=self.harvest_note_)
+        if self.alpha_sel_ is not None: self.report_['certification']['alpha_sel'] = self.alpha_sel_
         if self.cert_dropped_: self.report_['certification']['gate_basis'] = dict(core_in=len(self.core_full_), tested=len(self.core_), dropped=[dict(atom=self.atom_names_[dd['atom']], partner=(None if dd['partner'] is None else self.atom_names_[dd['partner']]), r=dd['r'], why=dd['why']) for dd in self.cert_dropped_])
 
     def _print_report(self):
@@ -660,6 +708,7 @@ class CertifiedDiscovery:
         print('\n================ certified-discovery report ================')
         s = self.report_['setup']
         print(tabulate([[s['n'], s['n_s1'], s['n_s2'], s['n_test'], s['P'], str(s['dict_counts']), s['task'], s['seed'], s['refit_scope']]], headers=['N', 'S1', 'S2', 'test', 'P atoms', 'pool composition', 'task', 'seed', 'refit'], tablefmt='psql'))
+        if self.harvest_note_: print('harvest: ' + self.harvest_note_)
         print('\n-- sieve (RS proposal on S1: nu=%.2f, R=%d, entry |t|>=%.1f) --' % (self.damping, self.rounds, self.entry_t))
         print(tabulate([[t['rnd'], t['new'], t['union'], fmt(t['s1_mse']), fmt(t['max_t'], 2)] for t in self.trace_], headers=['round', 'new', 'union', 'S1 mse', 'max |t|'], tablefmt='psql'))
         c = self.report_['certification']
@@ -669,10 +718,10 @@ class CertifiedDiscovery:
             print('gate basis: %d of %d core members dropped before the S2 pass (no identified partial effect on S2, not tested); BH family = %d' % (len(self.cert_dropped_), len(self.core_full_), len(self.core_)))
             print(tabulate([[self.atom_names_[dd['atom']], ('' if dd['partner'] is None else self.atom_names_[dd['partner']]), fmt(dd['r'], 3), dd['why']] for dd in self.cert_dropped_], headers=['dropped', 'nearest kept member', 'r on S2', 'why'], tablefmt='psql'))
         if len(self.claims_):
-            print('\n-- certified claims (S2 one-pass partial effects; raw predicate scale; top 15 by p) --')
+            print('\n-- certified claims (S2 one-pass partial effects; raw predicate scale; top 15 by p; selective intervals at alpha_sel = khat*q/m = %.3g, FCR) --' % self.alpha_sel_)
             cl = self.claims_.head(15).copy()
-            cols = ['atom', 'src', 'effect', 'ci_lo', 'ci_hi', 't', 'p'] + ([cc for cc in ('tier', 'f_A', 'f_F') if cc in cl.columns])
-            rows = [[(r['atom'][:52] + '..') if len(r['atom']) > 54 else r['atom'], r['src'], fmt(r['effect'], 4), fmt(r['ci_lo'], 4), fmt(r['ci_hi'], 4), fmt(r['t'], 2), f"{r['p']:.2e}"] + ([r.get('tier', ''), fmt(r.get('f_A'), 2), fmt(r.get('f_F'), 2)] if 'tier' in cl.columns else []) for _, r in cl.iterrows()]
+            cols = ['atom', 'src', 'effect', 'ci_lo_sel', 'ci_hi_sel', 't', 'p'] + ([cc for cc in ('tier', 'f_A', 'f_F') if cc in cl.columns])
+            rows = [[(r['atom'][:52] + '..') if len(r['atom']) > 54 else r['atom'], r['src'], fmt(r['effect'], 4), fmt(r['ci_lo_sel'], 4), fmt(r['ci_hi_sel'], 4), fmt(r['t'], 2), f"{r['p']:.2e}"] + ([r.get('tier', ''), fmt(r.get('f_A'), 2), fmt(r.get('f_F'), 2)] if 'tier' in cl.columns else []) for _, r in cl.iterrows()]
             print(tabulate(rows, headers=cols, tablefmt='psql'))
         h = self.report_['halo']
         print('\n-- halo (claim-free) -- mode=%s | dof=%.1f | lam=%s | %s' % (h['mode'], h['dof'], fmt(h['lam'], 4), h['reason']))

@@ -11,6 +11,9 @@ without an error).
 Missing-value policy of appended trees: default_left=1, so NaN fails the rule (house
 convention: NaN evaluates every predicate to False). Off-rule rows receive leaf 0.0,
 which leaves float predictions bit-identical.
+Splits are read as numeric thresholds. A model fitted on a native categorical feature
+routes rows by membership in a category set, which a threshold does not express, so it
+is refused at load with code R-10 rather than transported wrong.
 """
 import json
 import hashlib
@@ -26,6 +29,7 @@ class XGBAdapter:
         elif path is not None: self.bst = xgb.Booster(); self.bst.load_model(path)
         else: raise ValueError('path or booster required')
         self.raw = json.loads(bytearray(self.bst.save_raw(raw_format='json')))
+        self._refuse_categorical()
         lp = self.raw['learner']['learner_model_param']
         self.base_score_stored = float(str(lp['base_score']).strip('[]'))
         self.objective = str(self.raw['learner'].get('objective', {}).get('name', ''))
@@ -33,6 +37,18 @@ class XGBAdapter:
         self.num_feature = int(lp['num_feature'])
         self.feature_names = self.raw['learner'].get('feature_names') or [f'f{i}' for i in range(self.num_feature)]
         self.version = tuple(self.raw.get('version', (0, 0, 0)))
+
+    # ------------------------------------------------------------------ split kinds
+    def _refuse_categorical(self):
+        """A categorical split sends a row left or right by membership of its category in
+        a set stored in the tree's `categories` arrays, and its `split_conditions` entry is
+        not a threshold. The parse (leaf_boxes, thresholds) reads thresholds only, so a model
+        with one such split would load without an error and transport a wrong spectrum,
+        and every audit, price and edit built on it would be wrong. Such a model refuses
+        with code R-10."""
+        trees = self.raw['learner']['gradient_booster'].get('model', {}).get('trees', [])
+        bad = [i for i, tr in enumerate(trees) if any(int(t) != 0 for t in tr.get('split_type', [])) or len(tr.get('categories_nodes', []))]
+        if bad: raise ValueError(f"R-10: {len(bad)} of {len(trees)} trees split on a category set (a native categorical feature, first at tree {bad[0]}). The transported spectrum reads numeric thresholds only and would be wrong. Encode the feature as numeric or one-hot columns and refit")
 
     # ------------------------------------------------------------------ link space
     _IDENTITY_PREFIXES = ('reg:squarederror', 'reg:absoluteerror', 'reg:pseudohubererror', 'reg:quantileerror', 'reg:tweedie', 'reg:gamma', 'reg:linear', 'binary:logitraw', 'rank:', 'multi:')

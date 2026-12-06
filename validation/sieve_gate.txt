@@ -1,0 +1,40 @@
+A   level of the gate on pure noise: 600 worlds per arm, seeds 1000..1599, q 0.1. Every certified atom is false.
++----------------------+----------+-------------------------------+-------+------------------+-------------+---------------------+------------------------+---------------------------+-------------------+----------------------+
+| arm                  |   worlds |   share with a certified atom |    se |   mean certified |   mean core |   harvested in core |   their mean t^2 on S2 |   mean t^2, other members |   certified atoms |   of which harvested |
+|----------------------+----------+-------------------------------+-------+------------------+-------------+---------------------+------------------------+---------------------------+-------------------+----------------------|
+| default (S1 harvest) |      600 |                         0.117 | 0.013 |            0.155 |      27.248 |                2877 |                  0.993 |                     0.999 |                93 |                   15 |
+| harvest_rows='train' |      600 |                         0.117 | 0.013 |            0.165 |      26.547 |                1647 |                  1.158 |                     1.005 |                99 |                   13 |
+| n_harvest=0          |      600 |                         0.105 | 0.013 |            0.157 |      26.608 |                   0 |                nan     |                     1.009 |                94 |                    0 |
++----------------------+----------+-------------------------------+-------+------------------+-------------+---------------------+------------------------+---------------------------+-------------------+----------------------+
+
+B   planted effects (0.5 on x0 > 0.3, 0.6 on x1 > -0.5 and x2 > 0.2, 0.3 x3): 150 worlds per arm, seeds 1600..1749
++----------------------+----------+-------------------------------+------------------+-------------+---------------------------+-------------------------------------+
+| arm                  |   worlds |   share with a certified atom |   mean certified |   mean core |   certified-core test MSE |   mean t^2 on S2, harvested members |
+|----------------------+----------+-------------------------------+------------------+-------------+---------------------------+-------------------------------------|
+| default (S1 harvest) |      150 |                        0.6400 |           1.3867 |     79.0533 |                    1.1782 |                              1.3494 |
+| harvest_rows='train' |      150 |                        0.6867 |           1.3733 |     77.1333 |                    1.1785 |                              1.6253 |
+| n_harvest=0          |      150 |                        0.7133 |           1.3933 |     79.7400 |                    1.1731 |                            nan      |
++----------------------+----------+-------------------------------+------------------+-------------+---------------------------+-------------------------------------+
+
+C   false coverage of the claims' intervals, default arm. Truth: the coefficient of the atom in the regression of the noise-free mean on the run's tested family over 100,000 fresh rows. Weak-effect worlds: seeds 2000..2199.
++---------------------------------------+-----+------------------+--------------------------+-----------------------+--------+------------------------------------+-------------------------------------+
+| worlds                                |   n |   mean certified |   FCR, marginal 95% pair |   FCR, selective pair |     se |   certified atoms missed, marginal |   certified atoms missed, selective |
+|---------------------------------------+-----+------------------+--------------------------+-----------------------+--------+------------------------------------+-------------------------------------|
+| planted                               | 150 |           1.3867 |                   0.2015 |                0.0879 | 0.0188 |                             0.4038 |                              0.1971 |
+| twelve weak effects (0.14 on x_j > 0) | 200 |           0.7000 |                   0.2000 |                0.0796 | 0.0167 |                             0.4643 |                              0.2071 |
++---------------------------------------+-----+------------------+--------------------------+-----------------------+--------+------------------------------------+-------------------------------------+
+
+expected against observed
++-------------------------------------------------------------------------------------+--------------------------+------------+-------+
+| quantity                                                                            | expected                 | observed   |       |
+|-------------------------------------------------------------------------------------+--------------------------+------------+-------|
+| A  default (S1 harvest): share of noise worlds with a certified atom                | at most q + 2 se = 0.124 | 0.117      | holds |
+| A  default: mean squared t on S2, harvested members of the core                     | 0.90 to 1.10             | 0.993      | holds |
+| A  'train': mean squared t on S2, harvested members of the core                     | at least 1.08            | 1.158      | holds |
+| A  n_harvest=0: share of noise worlds with a certified atom                         | at most q + 2 se = 0.124 | 0.105      | holds |
+| B  default against 'train': ratio of mean certified                                 | 0.80 to 1.20             | 1.010      | holds |
+| B  default against 'train': ratio of certified-core test MSE                        | 0.99 to 1.01             | 1.000      | holds |
+| C  planted: false coverage rate of the selective pair                               | at most q + 2 se = 0.138 | 0.088      | holds |
+| C  twelve weak effects (0.14 on x_j > 0): false coverage rate of the selective pair | at most q + 2 se = 0.133 | 0.080      | holds |
+| C  weak effects: share of certified atoms the marginal 95% pair misses              | above 0.05               | 0.464      | holds |
++-------------------------------------------------------------------------------------+--------------------------+------------+-------+

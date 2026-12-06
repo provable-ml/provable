@@ -17,7 +17,7 @@ each answer priced in bits by the holdout's own log, so a certificate taken afte
 still holds at its stated level. A watch follows deployed rows against a certified level,
 and a route screens a choice on the training rows before it reaches the holdout.
 
-- **Tests that ship with the code:** 253 pytest tests, among them the 173 locks of the certificate layer, the 17-item acceptance ledger (`tests/selftest.py`, T1-T7), and a verifier mutation battery.
+- **Tests that ship with the code:** 279 pytest tests, among them the 173 locks of the certificate layer, the 17-item acceptance ledger (`tests/selftest.py`, T1-T7), and a verifier mutation battery.
 - **Independent verification:** every audit and enforce certificate is re-checked by `provable-verify` - numpy + stdlib only, zero shared code with the engine, machine-enforced in CI. A holdout's certificates are recomputed from its book by `audit`.
 - **Reproducibility:** the archived version 0.9.0 of this package (DOI 10.5281/zenodo.21819947) reproduces every number in the papers.
 - **Version 0.12**, the first release on PyPI since 0.9.0 (0.10 and 0.11 were development milestones). The 0.9.0 verification surface is frozen inside it; it adds the certificate layer (Scenarios C1-C23 in the documentation). It becomes **1.0.0 when the evidence-bundle schema and the public API freeze** (see Road to 1.0.0).
@@ -208,6 +208,8 @@ carries it and verifier check 7 fails if it is stripped.
 | R-06 | probe budget exceeded |
 | R-07 | missing values present; transported audit not defined |
 | R-08 | unsupported clause kind |
+| R-09 | objective link unmapped; transported constant would be wrong |
+| R-10 | categorical split present; transported spectrum reads numeric thresholds only |
 
 ---
 
@@ -274,8 +276,8 @@ Key parameters (defaults): `fdr_q=0.10`, `rounds=4`, `entry_t=2.0`, `entry_cap=3
 `s2_frac=0.5`, `stability_reps=0`, `xgb_params=None` (600 trees, lr .05, depth 6,
 hist, early stop 50), `seed=0`. Full table with meanings in the class docstring.
 
-**v0.2 vocabulary extensions** (all default-off; when off, the run — claims, report
-dict, printed report — is byte-identical to v0.1): `le_cuts=False` mirrors every ≥ cut
+**v0.2 vocabulary extensions** (all default-off. When off they change nothing in the run's claims,
+report dict or printed report): `le_cuts=False` mirrors every ≥ cut
 as a ≤ twin, making low-side cells nameable and claimable (the duplicate prune switches
 from |r| to signed r so exact complements survive); `band_conj=False` admits same-column
 `(x>=a)&(x<=b)` pairs, making interior bands first-class atoms; `n_path_harvest=0` with
@@ -293,8 +295,25 @@ S1, one-hots of a category whose remaining level fell in S1, a cut and a conjunc
 coincide on S2. Such a member has no identified partial effect. It is dropped before the
 S2 pass, is not tested, and is listed in the report with the kept member nearest to it
 (`cert_dropped_`, `core_full_`). The BH family is the kept core. When the core has full
-column rank on S2 the run is byte-identical to 0.12.0. `cert_basis_tol=None` restores the
-unreduced pass.
+column rank on S2 the reduction changes nothing in the run. `cert_basis_tol=None` restores
+the unreduced pass.
+
+**Harvest rows** (`harvest_rows='s1'`, keyword-only, the default). The engine is fitted on
+S1 + S2, so a threshold harvested from its trees is a function of the S2 outcomes, the rows
+the gate then tests on. The harvest is therefore taken from a second engine, same
+parameters, fitted on S1 only (`harvest_engine_`). The engine itself, its predictions and
+its benchmark row are unchanged. Every atom's support is then fixed without the S2
+outcomes. A run with `n_harvest=0` and `n_path_harvest=0` fits no second engine and is
+untouched. A run that harvests differs from 0.12.1 and earlier in its harvested atoms, and
+so can differ in its claims. `harvest_rows='train'` restores the earlier harvest (same
+atoms, same family, same numbers) and says in the report that the FDR statement does not
+cover harvested atoms or the conjunctions built on them.
+
+**Claims intervals.** `claims_` carries two pairs: the marginal 95% pair `ci_lo, ci_hi`,
+which under-covers on a selected set, and the selective pair `ci_lo_sel, ci_hi_sel` at
+`alpha_sel = khat*q/m` over the tested family (Benjamini and Yekutieli 2005), which holds
+the false coverage rate of the certified set at q. The printed report quotes the selective
+pair. `alpha_sel_` is on the object and in the report's certification block.
 
 ---
 
@@ -302,7 +321,7 @@ unreduced pass.
 
 ```
 python tests/test_firewall.py     # verifier imports ⊆ stdlib+numpy, zero engine imports
-python -m pytest tests/           # 253 tests: contracts, protocol, mutations, gate basis, certificate layer
+python -m pytest tests/           # 279 tests: contracts, protocol, mutations, gate basis, harvest rows, claims intervals, categorical refusal, certificate layer
 python tests/selftest.py          # T1-T7 acceptance ledger (17/17)
 ```
 
@@ -311,6 +330,9 @@ python tests/selftest.py          # T1-T7 acceptance ledger (17/17)
 | `test_contracts.py` | the identities certificates stand on: transport == stock margin across model shapes (depth 1–6, incl. single-split and constant models), float32 boundary routing at exact thresholds, base_score paths, append-tree on/off semantics |
 | `test_protocol.py` | refusal codes (R-05, coded R-07), policy canonicalization, order-free bundle hashing, any-single-field mutation breaks the certificate id, limits always present and rendered, verdict grammar closed set, sieve determinism per seed; v0.2 vocabulary: flags-off schema stability, deterministic low-side (≤) claim recovery with the extended dictionary |
 | `test_gate_basis.py` | the S2 gate tests a basis of the forward core: a member that is constant on S2, or an exact combination of the intercept and other members there, is dropped untested and reported, the tested family is what BH, the certificate and the selective intervals count, and a core of full column rank is passed through unchanged |
+| `test_harvest_rows.py` | the harvest is taken from an engine fitted on S1 only: with the S2 outcomes replaced, the dictionary, the union, the forward core and the tested family do not move. Under `harvest_rows='train'` the harvested cuts do, and the report says so. The engine and its benchmark row do not depend on the setting |
+| `test_selective_claims.py` | the claims table carries the selective pair at alpha_sel = khat·q/m beside the marginal pair, wider or narrower as the level dictates. The printed report quotes it, a run that certifies nothing has no level, and `certify` reads the same columns |
+| `test_categorical_refusal.py` | a model fitted on a native categorical feature is refused at load with code R-10, from a file or from a booster. The same data with one-hot columns loads and transports |
 | `test_verifier_mutations.py` | each of the verifier's seven checks individually killed by a targeted tamper, incl. a resurrected-interaction attack with an attacker-re-hashed bundle |
 | `selftest.py` | end-to-end: external artifact → audit → enforce → stock reload → independent verify → mutation → discover → refusal |
 | `test_twin_suite.py` | the certificate layer, one lock per stated property (173 locks): lineage and the book, certify and grade, the mediated holdout and its bits, the watch, the route; each lock prints the value it measured |

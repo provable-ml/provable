@@ -28,7 +28,7 @@ The removal cost. The exact associational price of a rule family on a sample: th
 
 ## Verdicts and refusal
 
-Every operation returns one of a closed set (`PASS`, `FINDINGS`, `DECLINED`), and refusals are *coded*, R-01 through R-09 ([full table](manual/verdicts.md)). The stance: never a crash, never a shrug, never a decorated answer where no answer is warranted. `k = 0`, nothing certifiable at the agreed FDR budget, is R-01, and [B3](scenarios/b3-refusal.md) is the argument that it's a finding.
+Every operation returns one of a closed set (`PASS`, `FINDINGS`, `DECLINED`), and refusals are *coded*, R-01 through R-10 ([full table](manual/verdicts.md)). The stance: never a crash, never a shrug, never a decorated answer where no answer is warranted. `k = 0`, nothing certifiable at the agreed FDR budget, is R-01, and [B3](scenarios/b3-refusal.md) is the argument that it's a finding.
 
 ## Vocabulary and nameability
 

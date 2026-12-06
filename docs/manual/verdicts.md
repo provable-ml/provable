@@ -22,6 +22,8 @@ The set is closed and machine-checked (`tests/test_protocol.py`).
 | R-06 | probe budget exceeded |
 | R-07 | missing values present; transported audit not defined |
 | R-08 | unsupported clause kind |
+| R-09 | objective link unmapped; transported constant would be wrong |
+| R-10 | categorical split present; transported spectrum reads numeric thresholds only |
 
 ## The dossier
 

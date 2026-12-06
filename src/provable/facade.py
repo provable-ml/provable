@@ -77,25 +77,6 @@ def _penumbra_block(cd) -> dict:
     return {"raw": raw, "floor": floor, "m0": m0, "per_null": per_null, "corrected": max(0.0, raw - floor), "grade": "est: Storey null count at lambda=0.5", "note": "floor is the fixed-dictionary null expectation; with a data-adaptive dictionary (cart or harvested cuts) the corrected value retains genuine selection mass"}
 
 
-def _selective_ci(cd) -> Optional[pd.DataFrame]:
-    """Selective intervals on the certified set at alpha = khat*q/m over
-    the core family (FCR); the marginal intervals remain in the machine
-    record for continuity."""
-    if cd.core_res_ is None or not cd.cert_sel_.any():
-        return None
-    m = len(cd.core_)
-    alpha_sel = float(cd.khat_ * cd.fdr_q / m)
-    ci = np.asarray(cd.core_res_.conf_int(alpha=alpha_sel))[1:]
-    rows = []
-    for pos in np.where(cd.cert_sel_)[0]:
-        j = cd.core_[pos]
-        sd = float(cd._sd[j])
-        rows.append({"atom": cd.atom_names_[j], "atom_id": int(j), "ci_lo_sel": ci[pos, 0] / sd, "ci_hi_sel": ci[pos, 1] / sd})
-    out = pd.DataFrame(rows)
-    out.attrs["alpha_sel"] = alpha_sel
-    return out
-
-
 def _atom_card(cd, unit_cost=None) -> Optional[pd.DataFrame]:
     """Per certified atom, the user-facing marginal effects, labeled
     est and never budget-bearing: firing rate, when-fired effect
@@ -269,11 +250,7 @@ def certify(X, y, q: float = 0.10, ledger: Optional[str] = None, profile: str = 
             lines = "; ".join(f"{k}: expected {a}, saw {b}" for k, (a, b) in bad.items())
             raise ManifestMismatch(f"refused before any ledger write: manifest mismatch ({lines})")
     claims = cd.claims_.copy()
-    sel = _selective_ci(cd)
-    alpha_sel = None
-    if sel is not None and len(claims):
-        claims = claims.merge(sel[["atom_id", "ci_lo_sel", "ci_hi_sel"]], on="atom_id", how="left")
-        alpha_sel = sel.attrs["alpha_sel"]
+    alpha_sel = cd.alpha_sel_
     pen = _penumbra_block(cd)
     cert, led_path, stmt = None, None, None
     if ledger is not None:
