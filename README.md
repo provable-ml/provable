@@ -17,7 +17,7 @@ each answer priced in bits by the holdout's own log, so a certificate taken afte
 still holds at its stated level. A watch follows deployed rows against a certified level,
 and a route screens a choice on the training rows before it reaches the holdout.
 
-- **Tests that ship with the code:** 279 pytest tests, among them the 173 locks of the certificate layer, the 17-item acceptance ledger (`tests/selftest.py`, T1-T7), and a verifier mutation battery.
+- **Tests that ship with the code:** 304 pytest tests, among them the 173 locks of the certificate layer, the 17-item acceptance ledger (`tests/selftest.py`, T1-T7), and a verifier mutation battery.
 - **Independent verification:** every audit and enforce certificate is re-checked by `provable-verify` - numpy + stdlib only, zero shared code with the engine, machine-enforced in CI. A holdout's certificates are recomputed from its book by `audit`.
 - **Reproducibility:** the archived version 0.9.0 of this package (DOI 10.5281/zenodo.21819947) reproduces every number in the papers.
 - **Version 0.12**, the first release on PyPI since 0.9.0 (0.10 and 0.11 were development milestones). The 0.9.0 verification surface is frozen inside it; it adds the certificate layer (Scenarios C1-C23 in the documentation). It becomes **1.0.0 when the evidence-bundle schema and the public API freeze** (see Road to 1.0.0).
@@ -309,11 +309,27 @@ so can differ in its claims. `harvest_rows='train'` restores the earlier harvest
 atoms, same family, same numbers) and says in the report that the FDR statement does not
 cover harvested atoms or the conjunctions built on them.
 
+**Gate on a 0/1 outcome** (`gate='auto'`, keyword-only, the default). The classical p-value
+of the S2 pass assumes one noise variance for every row. A 0/1 outcome has variance
+p(1 - p), larger where its rate is nearer one half, so an atom nested in a cell with a
+higher rate, and an atom with few rows on a rare outcome, pass more often than q allows.
+When every value of y is 0 or 1 the p-value is computed in score form instead: the variance
+of each atom's statistic under that atom's own null, from the fitted rates of the model
+without it, with a saddlepoint tail read at the conservative end of the statistic's jump.
+The estimate, the tested family and BH are unchanged, and the effect stays the
+linear-probability partial effect. In `claims_` the `p` is the gate's, `t` is the gate's
+statistic on the normal scale, and both interval pairs are withheld with a printed reason.
+Every other outcome keeps the OLS gate, and the report then carries a variance check
+(`variance_warning_`) that changes no p-value. A run on a 0/1 outcome differs from 0.13.0
+and earlier in its p-values and so can differ in its claims. `gate='ols'` restores the
+earlier gate on any outcome (same family, same numbers).
+
 **Claims intervals.** `claims_` carries two pairs: the marginal 95% pair `ci_lo, ci_hi`,
 which under-covers on a selected set, and the selective pair `ci_lo_sel, ci_hi_sel` at
 `alpha_sel = khat*q/m` over the tested family (Benjamini and Yekutieli 2005), which holds
 the false coverage rate of the certified set at q. The printed report quotes the selective
-pair. `alpha_sel_` is on the object and in the report's certification block.
+pair. `alpha_sel_` is on the object and in the report's certification block. On a 0/1
+outcome under the default gate both pairs are withheld.
 
 ---
 
@@ -321,7 +337,7 @@ pair. `alpha_sel_` is on the object and in the report's certification block.
 
 ```
 python tests/test_firewall.py     # verifier imports ⊆ stdlib+numpy, zero engine imports
-python -m pytest tests/           # 279 tests: contracts, protocol, mutations, gate basis, harvest rows, claims intervals, categorical refusal, certificate layer
+python -m pytest tests/           # 304 tests: contracts, protocol, mutations, gate basis, harvest rows, claims intervals, the gate on 0/1 outcomes, categorical refusal, certificate layer
 python tests/selftest.py          # T1-T7 acceptance ledger (17/17)
 ```
 
@@ -332,6 +348,7 @@ python tests/selftest.py          # T1-T7 acceptance ledger (17/17)
 | `test_gate_basis.py` | the S2 gate tests a basis of the forward core: a member that is constant on S2, or an exact combination of the intercept and other members there, is dropped untested and reported, the tested family is what BH, the certificate and the selective intervals count, and a core of full column rank is passed through unchanged |
 | `test_harvest_rows.py` | the harvest is taken from an engine fitted on S1 only: with the S2 outcomes replaced, the dictionary, the union, the forward core and the tested family do not move. Under `harvest_rows='train'` the harvested cuts do, and the report says so. The engine and its benchmark row do not depend on the setting |
 | `test_selective_claims.py` | the claims table carries the selective pair at alpha_sel = khat·q/m beside the marginal pair, wider or narrower as the level dictates. The printed report quotes it, a run that certifies nothing has no level, and `certify` reads the same columns |
+| `test_gate_binary_outcome.py` | the gate's p-value on a 0/1 outcome: `gate='auto'` picks the score form on 0/1 and the OLS gate otherwise, `gate='ols'` is the classical pass, the score p-value sits between 0.9 and 1.6 times the exact one on rare counts in small cells, a rare outcome with nothing in it holds the level where the classical gate does not, the intervals are withheld with a stated reason, and the variance check fires when the noise differs by cell and changes no p-value |
 | `test_categorical_refusal.py` | a model fitted on a native categorical feature is refused at load with code R-10, from a file or from a booster. The same data with one-hot columns loads and transports |
 | `test_verifier_mutations.py` | each of the verifier's seven checks individually killed by a targeted tamper, incl. a resurrected-interaction attack with an attacker-re-hashed bundle |
 | `selftest.py` | end-to-end: external artifact → audit → enforce → stock reload → independent verify → mutation → discover → refusal |

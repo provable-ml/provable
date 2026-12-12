@@ -31,24 +31,25 @@ print(rep.render())
 |----------------+------------------|
 | x_sha          | 8ef9ef1a0915ef41 |
 | y_sha          | 4f2d0fa4ead93e59 |
-| dictionary_sha | 8ec4dc9de87d6f8e |
+| dictionary_sha | 790314482dfd5c22 |
 | config_sha     | 1e43e0092612370e |
-| instrument_sha | 492b390f7ee5a143 |
+| instrument_sha | 24c914d9984b3ca1 |
 | seed           | 0                |
-| provable       | 0.10.0           |
+| provable       | 0.14.0           |
 +----------------+------------------+
 +-----+-----+--------+----------+--------+-----+
 |   n |   P |   core |   k cert |   khat |   q |
 |-----+-----+--------+----------+--------+-----|
-| 700 | 130 |     25 |        1 |      1 | 0.1 |
+| 700 | 136 |     21 |        1 |      1 | 0.1 |
 +-----+-----+--------+----------+--------+-----+
 engine vs certified core (test R2): engine 0.4769 vs core 0.4143; lead +0.06258
--- certified claims (selective intervals at alpha_sel = khat*q/m = 0.004; FCR) --
-+---------------+----------+---------+---------+-------------+-------------+------+-----------+
-| atom          |   effect |   ci_lo |   ci_hi |   ci_lo_sel |   ci_hi_sel |    t |         p |
-|---------------+----------+---------+---------+-------------+-------------+------+-----------|
-| sex_female>=1 |   0.4447 |  0.2551 |  0.6343 |      0.1649 |      0.7245 | 4.62 | 6.301e-06 |
-+---------------+----------+---------+---------+-------------+-------------+------+-----------+
+-- certified claims (t is the gate statistic on the normal scale) --
++---------------+----------+-------+---------+
+| atom          |   effect |     t |       p |
+|---------------+----------+-------+---------|
+| sex_female>=1 |    0.416 | 3.966 | 7.3e-05 |
++---------------+----------+-------+---------+
+intervals withheld: on a 0/1 outcome the gate computes each p-value under the atom's own null (gate=score). The intervals come from the classical fit, whose single noise variance is what that gate replaces, so they are not quoted.
 -- atom card (est; marginal per-atom effects on S2 and held-out test, never the proposal rows; net across cells via rep.core_fit()) --
 +---------------+-------------+-----------+-------------+----------+---------+------------+-----------+------------+--------------+
 | atom          |   direction |   fire_s2 |   fire_test |   eff_s2 |   se_s2 |   eff_test |   se_test |   agree_s2 |   agree_test |
@@ -59,13 +60,13 @@ engine vs certified core (test R2): engine 0.4769 vs core 0.4143; lead +0.06258
 +-----------------+------------------+--------------+-------------+--------------------------------------+
 |   raw band mass |   m0 (est nulls) |   null floor |   corrected | grade                                |
 |-----------------+------------------+--------------+-------------+--------------------------------------|
-|          225.77 |               48 |        22.78 |      202.99 | est: Storey null count at lambda=0.5 |
+|          225.35 |               42 |        19.95 |      205.41 | est: Storey null count at lambda=0.5 |
 +-----------------+------------------+--------------+-------------+--------------------------------------+
-ledger: 1 carrier certificate appended to titanic_book (CD-49D803667B47D89F)
+ledger: 1 carrier certificate appended to titanic_book (CD-42F26F170D79F2C8)
 book after this run: charged 0.1000 of budget 0.1000, remaining 0.0000
 ```
 
-One claim survives the gate: `sex_female>=1`, a joint partial of 0.44 on the survival probability, with its FCR-calibrated interval. The binary target runs as a linear probability model, so effects read as probability differences. The atom card shows the marginal side of the same cell: the when-fired effect is larger than the joint partial (0.52 on S2, 0.67 on held-out test) because the marginal comparison does not hold class, age, or fare fixed, and the agreement rate is the share of fired rows whose outcome sign matches the committed direction. No unit cost is declared, so the card renders as a pure evaluation surface. The engine holds a modest lead over the one-atom core; that gap is dark mass in [B4](b4-darkmass.md)'s sense, structure the engine sees that no certifiable cell in this dictionary carries at q = 0.10.
+One claim survives the gate: `sex_female>=1`, a joint partial of 0.42 on the survival probability. The target is 0/1, so it runs as a linear probability model and effects read as probability differences. On a 0/1 target the gate computes the p-value under the atom's own null and the intervals are withheld, which is what the line under the claims says ([the gate on a 0/1 outcome](../manual/sieve.md#gate-on-a-01-outcome)). The atom card shows the marginal side of the same cell: the when-fired effect is larger than the joint partial (0.52 on S2, 0.67 on held-out test) because the marginal comparison does not hold class, age, or fare fixed, and the agreement rate is the share of fired rows whose outcome sign matches the committed direction. No unit cost is declared, so the card renders as a pure evaluation surface. The engine holds a modest lead over the one-atom core; that gap is dark mass in [B4](b4-darkmass.md)'s sense, structure the engine sees that no certifiable cell in this dictionary carries at q = 0.10.
 
 The last 191 rows were held out and are fresh to the book, so the committed direction can be judged:
 
@@ -75,7 +76,7 @@ print(g.render())
 ```
 
 ```text
--- grade: CD-49D803667B47D89F --
+-- grade: CD-42F26F170D79F2C8 --
 admission: FRESH; graded level 0.05 over k=1 cells; one-sided bar 0.05 per cell (bar = level/k)
 +---------------+-------------+-----------+-------------+--------------+---------+---------+-------------+-------------+-----------+
 | atom          |   direction |   n_fired |   fire_rate |   mean_fired |      se |   agree |   p_confirm |   p_reverse | verdict   |

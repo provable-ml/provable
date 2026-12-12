@@ -58,7 +58,7 @@ import time
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
-from scipy.stats import norm
+from scipy.stats import norm, chi2
 from scipy.special import gammaln
 from sklearn.metrics import roc_auc_score
 from sklearn.tree import DecisionTreeRegressor
@@ -71,7 +71,7 @@ from plotly.subplots import make_subplots
 class CertifiedDiscovery:
     """One object = one run of the instrument plus its baselines and diagnostics on a dataset."""
 
-    def __init__(self, fdr_q=0.10, rounds=4, damping=0.5, entry_t=2.0, entry_cap=300, core_cap=120, core_tmin=1.0, union_ridge=1.0, guard_v=1e-3, n_cuts=8, forced_cuts=None, cart_cuts=True, cart_depth=3, cart_leaf_frac=0.015, max_onehot=12, n_harvest=40, interactions=True, n_parents=12, n_children=30, conj_shadow=0.9, prune_support=0.005, prune_dup_r=0.98, halo='auto', halo_u=2.0, halo_dof_frac=0.02, refit_scope='train', test_frac=0.25, s2_frac=0.5, stability_reps=0, family_r=0.6, invariant_freq=0.9, xgb_params=None, seed=0, verbose=True, le_cuts=False, band_conj=False, n_path_harvest=0, path_depth=3, path_per_set=3, core_dedup_r=None, *, cert_basis_tol=1e-6, harvest_rows='s1'):
+    def __init__(self, fdr_q=0.10, rounds=4, damping=0.5, entry_t=2.0, entry_cap=300, core_cap=120, core_tmin=1.0, union_ridge=1.0, guard_v=1e-3, n_cuts=8, forced_cuts=None, cart_cuts=True, cart_depth=3, cart_leaf_frac=0.015, max_onehot=12, n_harvest=40, interactions=True, n_parents=12, n_children=30, conj_shadow=0.9, prune_support=0.005, prune_dup_r=0.98, halo='auto', halo_u=2.0, halo_dof_frac=0.02, refit_scope='train', test_frac=0.25, s2_frac=0.5, stability_reps=0, family_r=0.6, invariant_freq=0.9, xgb_params=None, seed=0, verbose=True, le_cuts=False, band_conj=False, n_path_harvest=0, path_depth=3, path_per_set=3, core_dedup_r=None, *, cert_basis_tol=1e-6, harvest_rows='s1', gate='auto'):
         self.fdr_q, self.rounds, self.damping = fdr_q, rounds, damping
         self.entry_t, self.entry_cap, self.core_cap, self.core_tmin = entry_t, entry_cap, core_cap, core_tmin
         self.union_ridge, self.guard_v = union_ridge, guard_v
@@ -140,6 +140,31 @@ class CertifiedDiscovery:
         #                  n_path_harvest=0 fits no second engine and is unchanged.
         if harvest_rows not in ('s1', 'train'): raise ValueError("harvest_rows must be 's1' or 'train'")
         self.harvest_rows = harvest_rows
+        # the gate's p-value ('auto' is the default, 'ols' restores the gate of 0.13.0 and earlier):
+        #   gate           how the p-value of each tested atom is computed on S2. The estimate is
+        #                  the same in every case, the partial coefficient of the one S2 pass.
+        #                  'ols'   the classical p-value of that pass: one noise variance for
+        #                          every row, t reference.
+        #                  'score' for an outcome whose values are all 0 or 1. Such an outcome
+        #                          has variance p(1 - p), so its noise is larger where its rate
+        #                          is higher and the classical p-value is not valid: an atom
+        #                          nested in a cell with a higher rate, or an atom with few
+        #                          rows on a rare outcome, passes too often. Here the variance
+        #                          of the atom's statistic is computed under the atom's own
+        #                          null, from the fitted rates of the model without the atom,
+        #                          and the tail is a saddlepoint approximation of the weighted
+        #                          sum of Bernoulli outcomes, read at the conservative end of
+        #                          its jump (_score_pvalues).
+        #                  'auto'  'score' when every value of y is 0 or 1, 'ols' otherwise. An
+        #                          outcome in [0, 1] that is not 0/1 stays on 'ols'.
+        #                  With 'score' the intervals of the claims table are withheld: they
+        #                  come from the classical fit, whose variance is the one this gate
+        #                  replaces (intervals_note_). When the OLS gate runs, the report
+        #                  carries one check of its assumption (variance_warning_): a
+        #                  studentized Breusch-Pagan test of the squared S2 residuals on the
+        #                  tested atoms. It warns at p <= 0.01 and changes no p-value.
+        if gate not in ('auto', 'ols', 'score'): raise ValueError("gate must be 'auto', 'ols' or 'score'")
+        self.gate = gate
 
     # ------------------------------------------------------------------ statics
     @staticmethod
@@ -151,6 +176,63 @@ class CertifiedDiscovery:
         if len(hits) == 0: return np.zeros(m, bool), 0
         k = int(hits[-1]) + 1; sel = np.zeros(m, bool); sel[o[:k]] = True
         return sel, k
+
+    @staticmethod
+    def _spa_upper(w, mu, u):
+        """P(U >= u) for U = sum_i w_i (B_i - mu_i), B_i independent Bernoulli(mu_i), by the
+        Lugannani-Rice saddlepoint formula. The normal tail is returned when the saddlepoint
+        equation has no usable root."""
+        v0 = float((w * w * mu * (1 - mu)).sum())
+        if v0 <= 0: return 0.5
+        if abs(u) < 1e-6 * np.sqrt(v0): return 0.5
+        t, lo, hi, c, ok = u / v0, (0.0 if u > 0 else -np.inf), (np.inf if u > 0 else 0.0), float((w * mu).sum()), False
+        for _ in range(100):
+            e = np.exp(np.clip(t * w, -500, 500)); pt = mu * e / (1 - mu + mu * e); g, h = float((w * pt).sum()) - c - u, float((w * w * pt * (1 - pt)).sum())
+            if abs(g) < 1e-9 * max(1.0, abs(u)): ok = True; break
+            if g > 0: hi = min(hi, t)
+            else: lo = max(lo, t)
+            if h <= 1e-300 or abs(t) > 1e4: break
+            tn = t - g / h
+            t = tn if lo < tn < hi else (0.5 * (lo + hi) if np.isfinite(lo) and np.isfinite(hi) else 2 * t)
+        e = np.exp(np.clip(t * w, -500, 500)); pt = mu * e / (1 - mu + mu * e); K = float(np.log1p(mu * (e - 1)).sum()) - t * c; K2 = float((w * w * pt * (1 - pt)).sum())
+        if not ok or not np.isfinite(K) or K2 <= 0 or t * u - K <= 0: return float(norm.sf(u / np.sqrt(v0)))
+        ww, vv = np.sign(t) * np.sqrt(2 * (t * u - K)), t * np.sqrt(K2)
+        out = norm.sf(ww) + norm.pdf(ww) * (1 / vv - 1 / ww)
+        return float(min(max(out, 0.0), 1.0)) if np.isfinite(out) else float(norm.sf(u / np.sqrt(v0)))
+
+    @staticmethod
+    def _spa_two_sided(w, mu, u):
+        """Two-sided p for the same statistic: twice the tail on the observed side. The statistic
+        moves in jumps (events counted in a cell), so it is read half the largest single-row
+        weight toward its mean, the conservative end of its jump."""
+        s = 0.5 * float(np.max(np.abs(w)))
+        if abs(u) <= s: return 1.0
+        return float(min(1.0, 2 * (CertifiedDiscovery._spa_upper(w, mu, u - s) if u > 0 else 1 - CertifiedDiscovery._spa_upper(w, mu, u + s))))
+
+    @staticmethod
+    def _score_pvalues(y2, D):
+        """The gate's p-values for a 0/1 outcome, one per column of D after the intercept.
+        For atom j: z_j is its column after projection on the other columns, so the partial
+        coefficient is z_j'y / z_j'z_j. Under the atom's null the rates are the fitted values
+        of the model without it, mu = fit - beta_j z_j, clipped to [1/2n, 1 - 1/2n]. The
+        statistic is U = z_j'(y - mu), a weighted sum of Bernoulli outcomes whose variance
+        under that null is sum z_j^2 mu (1 - mu): the variance of each row is its own."""
+        n = len(y2); Gi = np.linalg.inv(D.T @ D); beta = Gi @ (D.T @ y2); fit = D @ beta; W = D @ Gi; out = []
+        for j in range(1, D.shape[1]):
+            zt = W[:, j] / Gi[j, j]; mu = np.clip(fit - beta[j] * zt, 0.5 / n, 1 - 0.5 / n)
+            out.append(CertifiedDiscovery._spa_two_sided(zt, mu, float(zt @ (y2 - mu))))
+        return np.array(out)
+
+    @staticmethod
+    def _variance_check(res, D, names, level=0.01):
+        """One check of the OLS gate's assumption that the noise variance is the same on every
+        row: the studentized Breusch-Pagan test (Koenker 1981) of the squared S2 residuals on
+        the tested atoms, n R^2 against chi-square with one degree of freedom per atom. It
+        names the atoms whose cells carry the largest share of the difference."""
+        e2 = np.asarray(res.resid) ** 2; n, m = len(e2), D.shape[1] - 1
+        aux = sm.OLS(e2, D).fit(); stat = float(n * aux.rsquared) if np.isfinite(aux.rsquared) else 0.0; p = float(chi2.sf(stat, m))
+        ta = np.asarray(aux.tvalues)[1:]; o = [int(i) for i in np.argsort(-np.abs(ta)) if np.isfinite(ta[i]) and abs(ta[i]) >= 3.0][:3]
+        return dict(test='studentized Breusch-Pagan', stat=stat, df=int(m), p=p, level=float(level), fired=bool(p <= level), atoms=[names[i] for i in o], direction=[('larger' if ta[i] > 0 else 'smaller') for i in o])
 
     @staticmethod
     def _omega(a):
@@ -182,6 +264,8 @@ class CertifiedDiscovery:
         self.n2_ = int(round(self.s2_frac * len(tr)))
         self.idx_s2 = tr[:self.n2_]; self.idx_s1 = tr[self.n2_:]; self.idx_train = tr
         self.binary_ = set(np.unique(self.y)) <= {0.0, 1.0}
+        if self.gate == 'score' and not self.binary_: raise ValueError("gate='score' is for an outcome whose values are all 0 or 1")
+        self.gate_ = 'score' if (self.gate == 'score' or (self.gate == 'auto' and self.binary_)) else 'ols'
         self._fit_engine()
         self._build_dictionary()
         self.union_, self.trace_ = self._sieve_run(self.idx_s1)
@@ -189,7 +273,13 @@ class CertifiedDiscovery:
         cert = self._certify_run(self.idx_s2, self.core_full_)
         self.core_, self.cert_dropped_ = cert['core'], cert['dropped']
         self.certified_, self.khat_, self.core_res_, self.cert_sel_ = cert['certified'], cert['khat'], cert['res'], cert['sel']
-        self.core_t_ = np.abs(np.asarray(self.core_res_.tvalues)[1:]) if self.core_res_ is not None else np.zeros(0)
+        self.gate_p_, self.variance_warning_ = np.asarray(cert['p'], float), cert['warn']
+        # core_t_ is the gate's statistic on the normal scale. With the OLS gate it is the partial
+        # |t| of the S2 pass, as before. With the score gate it is the |z| that has the gate's
+        # p-value, so a certified atom sits above the bar z(khat) in the report and the figure.
+        if self.core_res_ is None: self.core_t_ = np.zeros(0)
+        elif self.gate_ == 'score': self.core_t_ = norm.isf(np.clip(self.gate_p_, 1e-300, 1.0) / 2)
+        else: self.core_t_ = np.abs(np.asarray(self.core_res_.tvalues)[1:])
         self._fit_cert_predictors()
         self._fit_halo()
         self._benchmarks()
@@ -474,13 +564,15 @@ class CertifiedDiscovery:
 
     def _certify_run(self, i2, core):
         core, dropped = self._basis_on(i2, core)
-        out = dict(core=core, dropped=dropped, certified=[], khat=0, res=None, sel=np.zeros(len(core), bool))
+        out = dict(core=core, dropped=dropped, certified=[], khat=0, res=None, sel=np.zeros(len(core), bool), p=np.zeros(0), warn=None)
         if not core: return out
         Z2 = self.Z[np.ix_(i2, np.array(core, int))].astype(np.float64)
-        res = sm.OLS(self.y[i2], sm.add_constant(Z2, has_constant='add')).fit()
-        pv = np.asarray(res.pvalues)[1:]
+        D = sm.add_constant(Z2, has_constant='add')
+        res = sm.OLS(self.y[i2], D).fit()
+        pv = self._score_pvalues(self.y[i2], D) if self.gate_ == 'score' else np.asarray(res.pvalues)[1:]
         sel, khat = self._bh(pv, self.fdr_q)
-        out.update(certified=[core[i] for i in np.where(sel)[0]], khat=khat, res=res, sel=sel)
+        warn = self._variance_check(res, D, [self.atom_names_[j] for j in core]) if self.gate_ == 'ols' else None
+        out.update(certified=[core[i] for i in np.where(sel)[0]], khat=khat, res=res, sel=sel, p=pv, warn=warn)
         return out
 
     # ------------------------------------------------------------------ certified predictors
@@ -686,12 +778,15 @@ class CertifiedDiscovery:
         res, sel = self.core_res_, self.cert_sel_
         rows = []
         self.alpha_sel_ = None
+        score = self.gate_ == 'score'
+        self.intervals_note_ = ('intervals withheld: on a 0/1 outcome the gate computes each p-value under the atom\'s own null (gate=score). The intervals come from the classical fit, whose single noise variance is what that gate replaces, so they are not quoted.' if score else None)
         if res is not None and sel.any():
             par = np.asarray(res.params)[1:]; se = np.asarray(res.bse)[1:]
-            tv = np.asarray(res.tvalues)[1:]; pv = np.asarray(res.pvalues)[1:]
+            tv = np.asarray(res.tvalues)[1:]; pv = self.gate_p_
             ci = np.asarray(res.conf_int())[1:]
             self.alpha_sel_ = float(self.khat_ * self.fdr_q / len(self.core_))
             cis = np.asarray(res.conf_int(alpha=self.alpha_sel_))[1:]
+            if score: tv = np.sign(par) * self.core_t_; ci = np.full_like(ci, np.nan); cis = np.full_like(cis, np.nan)
             for pos in np.where(sel)[0]:
                 j = self.core_[pos]; sd = float(self._sd[j])
                 row = dict(atom=self.atom_names_[j], src=self.atom_src_[j], depth=int(self.atom_depth_[j]), effect=par[pos] / sd, ci_lo=ci[pos, 0] / sd, ci_hi=ci[pos, 1] / sd, ci_lo_sel=cis[pos, 0] / sd, ci_hi_sel=cis[pos, 1] / sd, t=float(tv[pos]), p=float(pv[pos]), atom_id=int(j))
@@ -701,6 +796,9 @@ class CertifiedDiscovery:
         self.report_ = dict(setup=dict(n=len(self.y), n_s1=len(self.idx_s1), n_s2=len(self.idx_s2), n_test=len(self.idx_test), P=self.P_, dict_counts=self.dict_counts_, task='binary (LPM)' if self.binary_ else 'regression', seed=self.seed, refit_scope=self.refit_scope), trace=self.trace_, certification=dict(pool=self.P_, union=len(self.union_), core=len(self.core_), k=len(self.certified_), khat=self.khat_, q=self.fdr_q), performance=self.perf_, halo={k2: self.halo_[k2] for k2 in ('mode', 'reason', 'dof', 'lam', 'share', 'nsig')}, diagnostics=self.diag_, claims=self.claims_.to_dict('records'), stability=(dict(B=self.stab_['B'], sizes=self.stab_['sizes']) if self.stab_ else None), elapsed_s=self.elapsed_)
         if self.harvest_note_: self.report_['setup']['harvest'] = dict(rows=self.harvest_rows, note=self.harvest_note_)
         if self.alpha_sel_ is not None: self.report_['certification']['alpha_sel'] = self.alpha_sel_
+        self.report_['certification']['gate'] = self.gate_
+        if self.intervals_note_: self.report_['certification']['intervals'] = self.intervals_note_
+        if self.variance_warning_ is not None: self.report_['certification']['variance_warning'] = self.variance_warning_
         if self.cert_dropped_: self.report_['certification']['gate_basis'] = dict(core_in=len(self.core_full_), tested=len(self.core_), dropped=[dict(atom=self.atom_names_[dd['atom']], partner=(None if dd['partner'] is None else self.atom_names_[dd['partner']]), r=dd['r'], why=dd['why']) for dd in self.cert_dropped_])
 
     def _print_report(self):
@@ -712,17 +810,22 @@ class CertifiedDiscovery:
         print('\n-- sieve (RS proposal on S1: nu=%.2f, R=%d, entry |t|>=%.1f) --' % (self.damping, self.rounds, self.entry_t))
         print(tabulate([[t['rnd'], t['new'], t['union'], fmt(t['s1_mse']), fmt(t['max_t'], 2)] for t in self.trace_], headers=['round', 'new', 'union', 'S1 mse', 'max |t|'], tablefmt='psql'))
         c = self.report_['certification']
-        print('\n-- certification (one OLS pass on S2, BH q=%.2f over partial-t) --' % self.fdr_q)
+        print('\n-- certification (one OLS pass on S2, BH q=%.2f over %s) --' % (self.fdr_q, 'score p-values for a 0/1 outcome, variance under each atom\'s own null, saddlepoint tail' if self.gate_ == 'score' else 'partial-t'))
         print(tabulate([[c['pool'], c['union'], c['core'], c['k'], fmt(self.entry_t, 1), fmt(self.core_tmin, 1), fmt(d['z_k'], 2), fmt(d['zbar_core'], 2), fmt(d['zbar_pool'], 2), fmt(d['tbonf'], 2), fmt(d['min_cert_t'], 2), fmt(d['med_cert_t'], 2), fmt(d['max_cert_t'], 2)]], headers=['P', 'union', 'core', 'k cert', 'entry', 'use bar', 'z(khat)', 'zbar core', 'zbar pool', 'sqrt2lnP', 'min|t|', 'med|t|', 'max|t|'], tablefmt='psql'))
         if self.cert_dropped_:
             print('gate basis: %d of %d core members dropped before the S2 pass (no identified partial effect on S2, not tested); BH family = %d' % (len(self.cert_dropped_), len(self.core_full_), len(self.core_)))
             print(tabulate([[self.atom_names_[dd['atom']], ('' if dd['partner'] is None else self.atom_names_[dd['partner']]), fmt(dd['r'], 3), dd['why']] for dd in self.cert_dropped_], headers=['dropped', 'nearest kept member', 'r on S2', 'why'], tablefmt='psql'))
+        vw = self.variance_warning_
+        if vw is not None and vw['fired']:
+            print('WARNING, unequal noise variance: the squared S2 residuals vary with the tested atoms (%s, statistic %.1f on %d df, p = %.2e). The OLS gate assumes one noise variance for every row. Where the noise is larger the classical p-value is too small, so a certificate on an atom inside such a cell is suspect.%s' % (vw['test'], vw['stat'], vw['df'], vw['p'], (' Largest differences: ' + ', '.join('%s (%s)' % ad for ad in zip(vw['atoms'], vw['direction'])) + '.') if vw['atoms'] else ''))
         if len(self.claims_):
-            print('\n-- certified claims (S2 one-pass partial effects; raw predicate scale; top 15 by p; selective intervals at alpha_sel = khat*q/m = %.3g, FCR) --' % self.alpha_sel_)
+            ivl = self.intervals_note_ is None
+            print('\n-- certified claims (S2 one-pass partial effects; raw predicate scale; top 15 by p; %s) --' % (('selective intervals at alpha_sel = khat*q/m = %.3g, FCR' % self.alpha_sel_) if ivl else 't is the gate statistic on the normal scale'))
             cl = self.claims_.head(15).copy()
-            cols = ['atom', 'src', 'effect', 'ci_lo_sel', 'ci_hi_sel', 't', 'p'] + ([cc for cc in ('tier', 'f_A', 'f_F') if cc in cl.columns])
-            rows = [[(r['atom'][:52] + '..') if len(r['atom']) > 54 else r['atom'], r['src'], fmt(r['effect'], 4), fmt(r['ci_lo_sel'], 4), fmt(r['ci_hi_sel'], 4), fmt(r['t'], 2), f"{r['p']:.2e}"] + ([r.get('tier', ''), fmt(r.get('f_A'), 2), fmt(r.get('f_F'), 2)] if 'tier' in cl.columns else []) for _, r in cl.iterrows()]
+            cols = ['atom', 'src', 'effect'] + (['ci_lo_sel', 'ci_hi_sel'] if ivl else []) + ['t', 'p'] + ([cc for cc in ('tier', 'f_A', 'f_F') if cc in cl.columns])
+            rows = [[(r['atom'][:52] + '..') if len(r['atom']) > 54 else r['atom'], r['src'], fmt(r['effect'], 4)] + ([fmt(r['ci_lo_sel'], 4), fmt(r['ci_hi_sel'], 4)] if ivl else []) + [fmt(r['t'], 2), f"{r['p']:.2e}"] + ([r.get('tier', ''), fmt(r.get('f_A'), 2), fmt(r.get('f_F'), 2)] if 'tier' in cl.columns else []) for _, r in cl.iterrows()]
             print(tabulate(rows, headers=cols, tablefmt='psql'))
+            if not ivl: print(self.intervals_note_)
         h = self.report_['halo']
         print('\n-- halo (claim-free) -- mode=%s | dof=%.1f | lam=%s | %s' % (h['mode'], h['dof'], fmt(h['lam'], 4), h['reason']))
         print('\n-- performance (* = canonical tier used by diagnostics; hindsight lam disclosed) --')

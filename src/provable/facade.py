@@ -163,7 +163,7 @@ class Report:
         cd = self.cd
         test = Lineage.of(_slice_for(cd, cd.idx_s2, self.dataset_tag))
         prop = Lineage.of(_slice_for(cd, cd.idx_s1, self.dataset_tag))
-        pv = [float(x) for x in np.asarray(cd.core_res_.pvalues)[1:]] if cd.core_res_ is not None else None
+        pv = [float(x) for x in cd.gate_p_] if cd.core_res_ is not None else None
         cert_idx = list(np.where(cd.cert_sel_)[0]) if cd.core_res_ is not None else None
         return RunRecord(name="instrumented run", instrumented=True, test_rows=test, proposal_rows=prop, q=float(cd.fdr_q), m=len(cd.core_), khat=int(cd.khat_), pvalues=pv, certified_idx=cert_idx)
 
@@ -203,9 +203,11 @@ class Report:
         if ec["lead"] is not None:
             out.append(f"engine vs certified core (test R2): engine {ec['engine_r2']:.4g} vs core {ec['core_r2']:.4g}; lead {ec['lead']:+.4g}")
         if len(self.claims):
-            cols = [c for c in ("atom", "effect", "ci_lo", "ci_hi", "ci_lo_sel", "ci_hi_sel", "t", "p") if c in self.claims.columns]
-            out.append("-- certified claims (selective intervals at alpha_sel = khat*q/m = %.3g; FCR) --" % (self.alpha_sel or float("nan")))
+            note = getattr(self.cd, "intervals_note_", None)
+            cols = [c for c in ("atom", "effect", "ci_lo", "ci_hi", "ci_lo_sel", "ci_hi_sel", "t", "p") if c in self.claims.columns and not (note and c.startswith("ci_"))]
+            out.append(("-- certified claims (selective intervals at alpha_sel = khat*q/m = %.3g; FCR) --" % (self.alpha_sel or float("nan"))) if not note else "-- certified claims (t is the gate statistic on the normal scale) --")
             out.append(tabulate(self.claims[cols].head(15).values.tolist(), headers=cols, tablefmt="psql", floatfmt=".4g"))
+            if note: out.append(note)
         if self.atom_card is not None and len(self.atom_card):
             out.append("-- atom card (est; marginal per-atom effects on S2 and held-out test, never the proposal rows; net across cells via rep.core_fit()) --")
             pc = self.atom_card

@@ -9,13 +9,13 @@ diagnostics:      penumbra · toll bounds · spotlight margin · completion · p
 report:           console tables + plotly figure + machine-readable dict + claims DataFrame
 ```
 
-The gate is one selection-conditional OLS pass on the reserved half S2 with BH(q) over partial-t p-values; every quoted effect, CI, t, p comes from that single pass. The halo is claim-free (using the two-tier predictor never touches the ledger's guarantee). The dark-mass ledger splits Var(y) into legible (certified), dark-to-certification-but-visible-to-engine, and engine MSE (noise + dark to both). Phases: I (refusal competitive or k = 0), II-a (engine ahead, frame-blind margin M_C > 0), II-b (engine ahead, M_C ≤ 0), III-like (certified core ahead on test).
+The gate is one selection-conditional OLS pass on the reserved half S2 with BH(q) over partial-t p-values; every quoted effect, CI, t, p comes from that single pass. On a 0/1 outcome the p-value is computed under each atom's own null instead ([Gate on a 0/1 outcome](#gate-on-a-01-outcome)). The halo is claim-free (using the two-tier predictor never touches the ledger's guarantee). The dark-mass ledger splits Var(y) into legible (certified), dark-to-certification-but-visible-to-engine, and engine MSE (noise + dark to both). Phases: I (refusal competitive or k = 0), II-a (engine ahead, frame-blind margin M_C > 0), II-b (engine ahead, M_C ≤ 0), III-like (certified core ahead on test).
 
 ## Key parameters (defaults)
 
-`fdr_q=0.10`, `rounds=4`, `entry_t=2.0`, `entry_cap=300`, `core_cap=120`, `core_tmin=1.0`, `n_cuts=8`, `cart_cuts=True`, `n_harvest=40`, `interactions=True` (shadow rule `conj_shadow=0.9`), `prune_support=0.005`, `prune_dup_r=0.98`, `halo='auto'`, `refit_scope='train'`, `test_frac=0.25`, `s2_frac=0.5`, `stability_reps=0`, `xgb_params=None` (600 trees, lr .05, depth 6, hist, early stop 50), `seed=0`. Full table with meanings in the class docstring.
+`fdr_q=0.10`, `rounds=4`, `entry_t=2.0`, `entry_cap=300`, `core_cap=120`, `core_tmin=1.0`, `n_cuts=8`, `cart_cuts=True`, `n_harvest=40`, `interactions=True` (shadow rule `conj_shadow=0.9`), `prune_support=0.005`, `prune_dup_r=0.98`, `gate='auto'`, `halo='auto'`, `refit_scope='train'`, `test_frac=0.25`, `s2_frac=0.5`, `stability_reps=0`, `xgb_params=None` (600 trees, lr .05, depth 6, hist, early stop 50), `seed=0`. Full table with meanings in the class docstring.
 
-Binary `y ⊆ {0, 1}` runs as a linear probability model (the paper's Adult convention): MSE/Brier is the primary metric, AUC is also reported; predictions are not clipped to [0, 1].
+Binary `y ⊆ {0, 1}` runs as a linear probability model (the paper's Adult convention): MSE/Brier is the primary metric, AUC is also reported; predictions are not clipped to [0, 1]. The gate's p-value on such an outcome is described under [Gate on a 0/1 outcome](#gate-on-a-01-outcome).
 
 ## v0.2 vocabulary extensions
 
@@ -36,9 +36,31 @@ All default-off. When off they change nothing in the run (claims, report dict, p
 
 A run with `n_harvest=0` and `n_path_harvest=0` fits no second engine and is untouched. A run that harvests differs from 0.12.1 and earlier in its harvested atoms, and so can differ in its claims. **`harvest_rows='train'`** restores the earlier harvest (same atoms, same family, same numbers) and says so: a `harvest` entry in the report's setup block and a line in the printed report state that the FDR statement does not cover harvested atoms or the conjunctions built on them. When a 0/1 outcome has one class on the S1 fitting rows, no second engine is fitted, nothing is harvested, and the same entry says so. The simulation record is `validation/sieve_gate.py` ([tests](tests.md#validation-records)).
 
+## Gate on a 0/1 outcome
+
+**`gate='auto'`** (keyword-only, the default). For every outcome the gate's estimate is the partial coefficient of the single S2 pass. What depends on the outcome is the p-value that goes to BH.
+
+The classical p-value of an OLS pass assumes one noise variance for every row. A 0/1 outcome does not have one. Its variance is p(1 - p), which is larger where the rate is nearer one half. Two kinds of atom then pass the gate more often than q allows. An atom nested inside a cell with a higher rate is compared on rows that are noisier than the pooled variance says. An atom with few rows on a rare outcome has an event count that is far from normal, and its classical p-value is several times too small. On a fixed design of twelve cells of 8 to 300 rows among 1,500, with a rate of 0.04 and nothing to find, the classical gate certifies something in 0.175 of 400 draws at q = 0.10 (`tests/test_gate_binary_outcome.py`).
+
+When every value of y is 0 or 1, `'auto'` computes the p-value in score form. For each tested atom, the rates under that atom's null are the fitted values of the model without it, clipped to [1/2n, 1 - 1/2n]. The atom's statistic is then a weighted sum of independent 0/1 outcomes, each row with its own variance. Its tail is a saddlepoint approximation (Lugannani and Rice 1980). The statistic moves in jumps, one event at a time, so it is read half the largest single-row weight toward its mean, the conservative end of its jump. On the design above this gate certifies something in 0.0225 of the 400 draws. On one cell against the rest, with 3 to 16 events in cells of 10 to 150 rows, its p-value is 1.05 to 1.36 times the exact two-sided p-value of the count given the total. The normal tail of the same statistic is at most 0.13 times the exact value there.
+
+What does not change: the dictionary, the proposal, the forward core, the tested family, BH, and the reported effect, which stays the linear-probability partial effect. What changes in `claims_` on a 0/1 outcome:
+
+- `p` is the gate's p-value.
+- `t` is the gate's statistic on the normal scale: the z that has that p-value, with the sign of the effect. `core_t_` holds its absolute value, so a certified atom sits above the bar z(khat) in the report and the figure.
+- `ci_lo, ci_hi, ci_lo_sel, ci_hi_sel` are withheld (NaN). They come from the classical fit, whose single noise variance is what this gate replaces. The reason is printed with the claims and kept in `intervals_note_` and in `intervals` of the report's certification block.
+
+`gate_` on the object and `gate` in the certification block name the gate that ran (`'ols'` or `'score'`). `gate_p_` holds the p-values that went to BH, one per member of `core_`. The run record and the certificate's family record carry those p-values.
+
+Every other outcome keeps the OLS gate, including an outcome in [0, 1] that is not 0/1. **`gate='ols'`** runs the gate of 0.13.0 and earlier on any outcome: same family, same p-values, same claims, intervals included. On a 0/1 outcome its FDR statement does not hold for the two kinds of atom described above. **`gate='score'`** refuses an outcome that is not 0/1.
+
+A run on a 0/1 outcome differs from 0.13.0 and earlier in its p-values, and so can differ in its claims.
+
+**Unequal variance on other outcomes.** The OLS gate still assumes one noise variance, and nothing here changes its p-values on a continuous outcome. When the OLS gate runs, the report carries one check of that assumption (`variance_warning_` on the object, `variance_warning` in the certification block): a studentized Breusch-Pagan test (Koenker 1981) of the squared S2 residuals on the tested atoms. At p <= 0.01 the printed report warns that certificates on atoms inside the cells where the noise is larger are suspect, and names up to three atoms whose cells differ most. The check changes no p-value and certifies nothing.
+
 ## Claims intervals
 
-`claims_` carries two interval pairs for every certified atom. The marginal 95% pair `ci_lo, ci_hi` is the ordinary interval of the S2 pass. On a selected set it under-covers, because the atoms that pass are the ones whose estimates came out large. The selective pair `ci_lo_sel, ci_hi_sel` is quoted at `alpha_sel = khat*q/m` over the tested family (Benjamini and Yekutieli 2005) and holds the false coverage rate of the certified set at q. The printed report quotes the selective pair and states the level. `alpha_sel_` is on the object and `alpha_sel` in the report's certification block, and both are absent when nothing is certified. `certify` reads the same columns.
+`claims_` carries two interval pairs for every certified atom. The marginal 95% pair `ci_lo, ci_hi` is the ordinary interval of the S2 pass. On a selected set it under-covers, because the atoms that pass are the ones whose estimates came out large. The selective pair `ci_lo_sel, ci_hi_sel` is quoted at `alpha_sel = khat*q/m` over the tested family (Benjamini and Yekutieli 2005) and holds the false coverage rate of the certified set at q. The printed report quotes the selective pair and states the level. `alpha_sel_` is on the object and `alpha_sel` in the report's certification block, and both are absent when nothing is certified. `certify` reads the same columns. On a 0/1 outcome under the default gate both pairs are withheld ([Gate on a 0/1 outcome](#gate-on-a-01-outcome)).
 
 ## Reproducibility
 

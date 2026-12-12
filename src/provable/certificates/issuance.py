@@ -57,7 +57,7 @@ def certificate_from_run(cd, dataset_tag: str = "panel", clock=None, consumed: I
     if cd.khat_ == 0 or not cd.certified_:
         return None
     q = float(cd.fdr_q)
-    pv = [float(x) for x in np.asarray(cd.core_res_.pvalues)[1:]]
+    pv = [float(x) for x in cd.gate_p_]
     eff = np.asarray(cd.core_res_.params)[1:]
     cert_pos = [int(p) for p in np.where(cd.cert_sel_)[0]]
     family = {"core_ids": [int(j) for j in cd.core_], "core_atoms": [cd.atom_names_[j] for j in cd.core_], "p": pv, "m": len(cd.core_), "khat": int(cd.khat_), "q": q,

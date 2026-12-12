@@ -2,7 +2,7 @@
 
 ```
 python tests/test_firewall.py     # verifier imports ⊆ stdlib+numpy, zero engine imports
-python -m pytest tests/           # 279 tests: contracts, protocol, mutations, gate basis, harvest rows, claims intervals, categorical refusal, certificate layer
+python -m pytest tests/           # 304 tests: contracts, protocol, mutations, gate basis, harvest rows, claims intervals, the gate on 0/1 outcomes, categorical refusal, certificate layer
 python tests/selftest.py          # T1-T7 acceptance ledger (17/17)
 ```
 
@@ -13,6 +13,7 @@ python tests/selftest.py          # T1-T7 acceptance ledger (17/17)
 | `test_gate_basis.py` | the S2 gate tests a basis of the forward core: a member that is constant on S2, or an exact combination of the intercept and other members there, is dropped untested and reported, the tested family is what BH, the certificate and the selective intervals count, and a core of full column rank is passed through unchanged |
 | `test_harvest_rows.py` | the harvest is taken from an engine fitted on S1 only: with the S2 outcomes replaced, the dictionary, the union, the forward core and the tested family do not move. Under `harvest_rows='train'` the harvested cuts do, and the report says so. The engine and its benchmark row do not depend on the setting |
 | `test_selective_claims.py` | the claims table carries the selective pair at alpha_sel = khat·q/m beside the marginal pair, wider or narrower as the level dictates. The printed report quotes it, a run that certifies nothing has no level, and `certify` reads the same columns |
+| `test_gate_binary_outcome.py` | the gate's p-value on a 0/1 outcome: `gate='auto'` picks the score form on 0/1 and the OLS gate otherwise, `gate='ols'` is the classical pass, the score p-value sits between 0.9 and 1.6 times the exact one on rare counts in small cells, a rare outcome with nothing in it holds the level where the classical gate does not, the intervals are withheld with a stated reason, and the variance check fires when the noise differs by cell and changes no p-value |
 | `test_categorical_refusal.py` | a model fitted on a native categorical feature is refused at load with code R-10, from a file or from a booster. The same data with one-hot columns loads and transports |
 | `test_verifier_mutations.py` | each of the verifier's seven checks individually killed by a targeted tamper, incl. a resurrected-interaction attack with an attacker-re-hashed bundle |
 | `selftest.py` | end-to-end: external artifact → audit → enforce → stock reload → independent verify → mutation → discover → refusal |
