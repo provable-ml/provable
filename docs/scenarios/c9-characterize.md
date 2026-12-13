@@ -36,37 +36,37 @@ print(ch)
 +----------+---------------------+------+------------------+----------------------+--------------------------------------------------------------+
 | member   | family              |   K' |   explained mass |   share of ||e||^2_n | band                                                         |
 |----------+---------------------+------+------------------+----------------------+--------------------------------------------------------------|
-| unit     | temporal (Fourier)  |    4 |      0.000216813 |               0.0024 | exact hypothesis-free (Prop 2.8; radius x conditioning 1.01) |
-| unit     | temporal (own lags) |    4 |      4.61026e-05 |               0.0005 | plug-in (clustered, Thm 8.5(iii))                            |
-| unit     | calendar            |    6 |      0.00025382  |               0.0029 | exact hypothesis-free (Prop 2.8; radius x conditioning 1.02) |
-| unit     | archive             |    1 |      0.000658586 |               0.0074 | plug-in (clustered, Thm 8.5(iii))                            |
+| unit     | temporal (Fourier)  |    4 |      0.000200768 |               0.0023 | exact hypothesis-free (Prop 2.8; radius x conditioning 1.01) |
+| unit     | temporal (own lags) |    4 |      3.4818e-05  |               0.0004 | plug-in (clustered, Thm 8.5(iii))                            |
+| unit     | calendar            |    6 |      0.000220737 |               0.0025 | exact hypothesis-free (Prop 2.8; radius x conditioning 1.02) |
+| unit     | archive             |    1 |      0.000658781 |               0.0075 | plug-in (clustered, Thm 8.5(iii))                            |
 +----------+---------------------+------+------------------+----------------------+--------------------------------------------------------------+
-joint share over all families = 0.0132 [exact ledger, Thm 7.3(i)]; remainder behind the wall = 0.9868 of ||e||^2_n [Thm 7.3(iii); the external part of it is walled, Thm 2.11]
+joint share over all families = 0.0127 [exact ledger, Thm 7.3(i)]; remainder behind the wall = 0.9873 of ||e||^2_n [Thm 7.3(iii); the external part of it is walled, Thm 2.11]
 +----------+---------------------+------------------+------------+-----------+---------+
 | member   | family              | strongest atom   |   beta_hat | band      | grade   |
 |----------+---------------------+------------------+------------+-----------+---------|
-| unit     | temporal (Fourier)  | day:cos          |    -0.0112 | +/-0.0642 | exact   |
-| unit     | temporal (own lags) | lag 2            |    -0.0065 | +/-0.0124 | plug-in |
-| unit     | calendar            | weekday 4        |     0.0118 | +/-0.0673 | exact   |
+| unit     | temporal (Fourier)  | day:cos          |    -0.0099 | +/-0.0642 | exact   |
+| unit     | temporal (own lags) | lag 2            |    -0.0058 | +/-0.0126 | plug-in |
+| unit     | calendar            | weekday 5        |    -0.0126 | +/-0.0673 | exact   |
 | unit     | archive             | book_flow        |     0.0257 | +/-0.0116 | plug-in |
 +----------+---------------------+------------------+------------+-----------+---------+
 [a strongest-atom quote is a maximum over K selections; an honest widened quote adds sqrt(2 log K) noise scale, Thm 5.6(iv) / Thm 5.7]
 +-------+-----------------+--------------------------------------------------------------------------------------------+
 |   lag |   autocorr of e | band (uniform over the set; long-run plug-in at the printed Bartlett bandwidth, Thm 8.5)   |
 |-------+-----------------+--------------------------------------------------------------------------------------------|
-|     1 |         -0.0117 | [-0.0616, +0.0382] (b=9)                                                                   |
-|     2 |         -0.017  | [-0.0736, +0.0395] (b=9)                                                                   |
-|     7 |         -0.0095 | [-0.0670, +0.0481] (b=9)                                                                   |
-|    14 |         -0      | [-0.0509, +0.0508] (b=9)                                                                   |
+|     1 |         -0.0119 | [-0.0622, +0.0385] (b=9)                                                                   |
+|     2 |         -0.0141 | [-0.0711, +0.0429] (b=9)                                                                   |
+|     7 |         -0.0072 | [-0.0637, +0.0492] (b=9)                                                                   |
+|    14 |         -0.0004 | [-0.0514, +0.0506] (b=9)                                                                   |
 +-------+-----------------+--------------------------------------------------------------------------------------------+
 persistence verdict: fast-decaying (half-life h* = 14 by band inversion, Thm 8.6(iv))
-archive aim ceiling lam_arch = 0.0861 (+/-0.0543) on the residual-variance scale [est, Def 4.14]
+archive aim ceiling lam_arch = 0.0865 (+/-0.0543) on the residual-variance scale [est, Def 4.14]
 
 -- the Twenty Questions charter, filed (Table 4; Thm 9.5) --
 +--------------------------------+--------------------------+------------------------------------------------+--------------------+
 | question                       | status                   | value and band                                 | law                |
 |--------------------------------+--------------------------+------------------------------------------------+--------------------|
-| Which temporal band does the   | answerable               | strongest line day:cos, beta -0.0112 +/-       | Cor 7.6            |
+| Which temporal band does the   | answerable               | strongest line day:cos, beta -0.0099 +/-       | Cor 7.6            |
 | shadow load                    |                          | 0.0642 [exact]                                 |                    |
 | Does it vary as often as the   | answerable               | residual band-mass curve vs the outcome's own  | Cor 7.6            |
 | outcome                        |                          | curve on the declared grid: sup gap 0.000      |                    |
@@ -75,15 +75,15 @@ archive aim ceiling lam_arch = 0.0861 (+/-0.0543) on the residual-variance scale
 | idiosyncratic                  | unit shadow; the frame   |                                                |                    |
 |                                | clause)                  |                                                |                    |
 | Does its factor loading rotate | answerable               | loading over 4 declared buckets of one state   | Cor 7.8            |
-|                                |                          | column: sign flip False; concentration 1.43    |                    |
+|                                |                          | column: sign flip False; concentration 1.36    |                    |
 |                                |                          | [est, grid-priced]                             |                    |
 | Fast-decaying or persistent    | answerable exactly for   | fast-decaying; autocorr at lag 1 = -0.012 in   | Thm 8.6(iv)        |
 |                                | the shadow; to the       | [-0.062, +0.038]; h* = 14 [plug-in, uniform    |                    |
 |                                | envelope for the score   | over the set]                                  |                    |
-| Does past surprise feed it     | answerable at the        | own-lag family explained share 0.0005 at the   | Thm 8.3, Rem 8.4   |
+| Does past surprise feed it     | answerable at the        | own-lag family explained share 0.0004 at the   | Thm 8.3, Rem 8.4   |
 |                                | archive tier; hypothesis | archive tier [plug-in]; the world tier stays a |                    |
 |                                | at the world tier        | hypothesis                                     |                    |
-| How much of it is buildable    | answerable; lower-       | lam_arch = 0.0861 (+/-0.0543) on the residual- | Def 4.14, Cor 4.15 |
+| How much of it is buildable    | answerable; lower-       | lam_arch = 0.0865 (+/-0.0543) on the residual- | Def 4.14, Cor 4.15 |
 | from the archive               | boundable by exhibition  | variance scale [est]                           |                    |
 | Is the un-archived part noise  | walled; only the sum     |                                                | Thm 2.11           |
 | or signal                      | answerable (the          |                                                |                    |
@@ -148,56 +148,56 @@ print(ch)
 +----------+---------------------+------+------------------+----------------------+--------------------------------------------------------------+
 | member   | family              |   K' |   explained mass |   share of ||e||^2_n | band                                                         |
 |----------+---------------------+------+------------------+----------------------+--------------------------------------------------------------|
-| m0       | temporal (Fourier)  |    2 |      0.000429385 |               0.002  | exact hypothesis-free (Prop 2.8; radius x conditioning 1.00) |
-| m0       | temporal (own lags) |    2 |      2.68856e-05 |               0.0001 | plug-in (clustered, Thm 8.5(iii))                            |
-| m0       | calendar            |    6 |      0.001066    |               0.0049 | exact hypothesis-free (Prop 2.8; radius x conditioning 1.03) |
-| m0       | cross-members       |    1 |      0.00154312  |               0.007  | plug-in (clustered, Thm 8.5(iii))                            |
+| m0       | temporal (Fourier)  |    2 |      0.000747032 |               0.003  | exact hypothesis-free (Prop 2.8; radius x conditioning 1.00) |
+| m0       | temporal (own lags) |    2 |      2.95134e-05 |               0.0001 | plug-in (clustered, Thm 8.5(iii))                            |
+| m0       | calendar            |    6 |      0.00207413  |               0.0083 | exact hypothesis-free (Prop 2.8; radius x conditioning 1.03) |
+| m0       | cross-members       |    1 |      0.00206414  |               0.0083 | plug-in (clustered, Thm 8.5(iii))                            |
 | m1       | temporal (Fourier)  |    2 |      0.00050513  |               0.002  | exact hypothesis-free (Prop 2.8; radius x conditioning 1.00) |
 | m1       | temporal (own lags) |    2 |      0.000281188 |               0.0011 | plug-in (clustered, Thm 8.5(iii))                            |
 | m1       | calendar            |    6 |      0.00161484  |               0.0065 | exact hypothesis-free (Prop 2.8; radius x conditioning 1.03) |
-| m1       | cross-members       |    1 |      0.00175486  |               0.007  | plug-in (clustered, Thm 8.5(iii))                            |
+| m1       | cross-members       |    1 |      0.00205904  |               0.0083 | plug-in (clustered, Thm 8.5(iii))                            |
 +----------+---------------------+------+------------------+----------------------+--------------------------------------------------------------+
-joint share over all families = 0.0153 [exact ledger, Thm 7.3(i)]; remainder behind the wall = 0.9847 of ||e||^2_n [Thm 7.3(iii); the external part of it is walled, Thm 2.11]
+joint share over all families = 0.0188 [exact ledger, Thm 7.3(i)]; remainder behind the wall = 0.9812 of ||e||^2_n [Thm 7.3(iii); the external part of it is walled, Thm 2.11]
 +----------+---------------------+------------------+------------+-----------+---------+
 | member   | family              | strongest atom   |   beta_hat | band      | grade   |
 |----------+---------------------+------------------+------------+-----------+---------|
-| m0       | temporal (Fourier)  | day:sin          |    -0.0194 | +/-0.0938 | exact   |
-| m0       | temporal (own lags) | lag 1            |    -0.0047 | +/-0.0279 | plug-in |
-| m0       | calendar            | weekday 1        |     0.027  | +/-0.1081 | exact   |
-| m0       | cross-members       | member 1         |     0.0393 | +/-0.0289 | plug-in |
+| m0       | temporal (Fourier)  | day:sin          |    -0.0272 | +/-0.0938 | exact   |
+| m0       | temporal (own lags) | lag 2            |    -0.0052 | +/-0.0370 | plug-in |
+| m0       | calendar            | weekday 1        |     0.0345 | +/-0.1081 | exact   |
+| m0       | cross-members       | member 1         |     0.0454 | +/-0.0315 | plug-in |
 | m1       | temporal (Fourier)  | day:sin          |     0.0195 | +/-0.0938 | exact   |
 | m1       | temporal (own lags) | lag 2            |     0.0162 | +/-0.0329 | plug-in |
-| m1       | calendar            | weekday 2        |     0.0239 | +/-0.1081 | exact   |
-| m1       | cross-members       | member 0         |     0.0419 | +/-0.0309 | plug-in |
+| m1       | calendar            | weekday 6        |    -0.0303 | +/-0.1081 | exact   |
+| m1       | cross-members       | member 0         |     0.0454 | +/-0.0314 | plug-in |
 +----------+---------------------+------------------+------------+-----------+---------+
 [a strongest-atom quote is a maximum over K selections; an honest widened quote adds sqrt(2 log K) noise scale, Thm 5.6(iv) / Thm 5.7]
 +-------+-----------------+--------------------------------------------------------------------------------------------+
 |   lag |   autocorr of e | band (uniform over the set; long-run plug-in at the printed Bartlett bandwidth, Thm 8.5)   |
 |-------+-----------------+--------------------------------------------------------------------------------------------|
-|     1 |          0.0103 | [-0.0649, +0.0855] (b=7)                                                                   |
-|     2 |         -0.0039 | [-0.0754, +0.0676] (b=7)                                                                   |
+|     1 |         -0.0057 | [-0.0861, +0.0747] (b=7)                                                                   |
+|     2 |          0.0093 | [-0.0672, +0.0858] (b=7)                                                                   |
 +-------+-----------------+--------------------------------------------------------------------------------------------+
-persistence verdict: fast-decaying (half-life h* = 2 by band inversion, Thm 8.6(iv))
-frame block: top residual-Gram eigenvalue 1.0839 vs independence reference 1.0915; verdict frame-wide [Cor 7.7]; shares frame-wide 0.08 / group 0.00 / idiosyncratic 0.92
+persistence verdict: fast-decaying (half-life h* = beyond the declared set by band inversion, Thm 8.6(iv))
+frame block: top residual-Gram eigenvalue 1.0909 vs independence reference 1.0915; verdict frame-wide [Cor 7.7]; shares frame-wide 0.09 / group 0.00 / idiosyncratic 0.91
 archive aim ceiling lam_arch = 0.0000 (+/-0.0000) on the residual-variance scale [est, Def 4.14]
 
 -- charter, member 0 (Table 4; Thm 9.5) --
 +--------------------------------+--------------------------+------------------------------------------------+--------------------+
 | question                       | status                   | value and band                                 | law                |
 |--------------------------------+--------------------------+------------------------------------------------+--------------------|
-| Which temporal band does the   | answerable               | strongest line day:sin, beta -0.0194 +/-       | Cor 7.6            |
+| Which temporal band does the   | answerable               | strongest line day:sin, beta -0.0272 +/-       | Cor 7.6            |
 | shadow load                    |                          | 0.0938 [exact]                                 |                    |
 | Does it vary as often as the   | answerable               | two identified curves compared; outcome column | Cor 7.6            |
 | outcome                        |                          | not carried on this frame                      |                    |
-| Frame-wide, group, or          | answerable (multi-unit   | verdict frame-wide; shares frame-wide 0.08 /   | Cor 7.7            |
-| idiosyncratic                  | frame)                   | group 0.00 / idiosyncratic 0.92; top eig 1.084 |                    |
+| Frame-wide, group, or          | answerable (multi-unit   | verdict frame-wide; shares frame-wide 0.09 /   | Cor 7.7            |
+| idiosyncratic                  | frame)                   | group 0.00 / idiosyncratic 0.91; top eig 1.091 |                    |
 |                                |                          | vs ref 1.092 [plug-in]                         |                    |
 | Does its factor loading rotate | answerable when a state  |                                                | Cor 7.8            |
 |                                | column is declared; none |                                                |                    |
 |                                | this run                 |                                                |                    |
-| Fast-decaying or persistent    | answerable exactly for   | fast-decaying; autocorr at lag 1 = +0.010 in   | Thm 8.6(iv)        |
-|                                | the shadow; to the       | [-0.065, +0.086]; h* = 2 [plug-in, uniform     |                    |
-|                                | envelope for the score   | over the set]                                  |                    |
+| Fast-decaying or persistent    | answerable exactly for   | fast-decaying; autocorr at lag 1 = -0.006 in   | Thm 8.6(iv)        |
+|                                | the shadow; to the       | [-0.086, +0.075]; h* = beyond the set [plug-   |                    |
+|                                | envelope for the score   | in, uniform over the set]                      |                    |
 | Does past surprise feed it     | answerable at the        | own-lag family explained share 0.0001 at the   | Thm 8.3, Rem 8.4   |
 |                                | archive tier; hypothesis | archive tier [plug-in]; the world tier stays a |                    |
 |                                | at the world tier        | hypothesis                                     |                    |
@@ -228,8 +228,8 @@ archive aim ceiling lam_arch = 0.0000 (+/-0.0000) on the residual-variance scale
 | shadow load                    |                          | 0.0938 [exact]                                 |                    |
 | Does it vary as often as the   | answerable               | two identified curves compared; outcome column | Cor 7.6            |
 | outcome                        |                          | not carried on this frame                      |                    |
-| Frame-wide, group, or          | answerable (multi-unit   | verdict frame-wide; shares frame-wide 0.08 /   | Cor 7.7            |
-| idiosyncratic                  | frame)                   | group 0.00 / idiosyncratic 0.92; top eig 1.084 |                    |
+| Frame-wide, group, or          | answerable (multi-unit   | verdict frame-wide; shares frame-wide 0.09 /   | Cor 7.7            |
+| idiosyncratic                  | frame)                   | group 0.00 / idiosyncratic 0.91; top eig 1.091 |                    |
 |                                |                          | vs ref 1.092 [plug-in]                         |                    |
 | Does its factor loading rotate | answerable when a state  |                                                | Cor 7.8            |
 |                                | column is declared; none |                                                |                    |

@@ -16,7 +16,7 @@ rep = pv.certify(X, y, q=0.10, ledger="demo_book", dataset_tag="demo", seed=0)
 print(rep.render())
 ```
 
-Output (provable 0.10.0, xgboost 3.4.0, seed 0; the structure is what to read, the exact decimals depend on your xgboost build):
+Output (provable 0.14.0, xgboost 3.4.0, seed 0; the structure is what to read, the exact decimals depend on your xgboost build):
 
 ```text
 -- certify: standard report --
@@ -25,25 +25,24 @@ Output (provable 0.10.0, xgboost 3.4.0, seed 0; the structure is what to read, t
 |----------------+------------------|
 | x_sha          | b7961df3aa784bf8 |
 | y_sha          | 51eb99d5af5c0096 |
-| dictionary_sha | d15a2e43ee8cbd53 |
+| dictionary_sha | 0d71bc88931cfd3c |
 | config_sha     | 1e43e0092612370e |
-| instrument_sha | b7c63882317237f6 |
+| instrument_sha | 24c914d9984b3ca1 |
 | seed           | 0                |
-| provable       | 0.10.0           |
+| provable       | 0.14.0           |
 +----------------+------------------+
 +------+-----+--------+----------+--------+-----+
 |    n |   P |   core |   k cert |   khat |   q |
 |------+-----+--------+----------+--------+-----|
-| 6000 | 279 |     63 |        3 |      3 | 0.1 |
+| 6000 | 286 |     79 |        2 |      2 | 0.1 |
 +------+-----+--------+----------+--------+-----+
-engine vs certified core (test R2): engine 0.1405 vs core 0.18; lead -0.03945
--- certified claims (selective intervals at alpha_sel = khat*q/m = 0.00476; FCR) --
+engine vs certified core (test R2): engine 0.1405 vs core 0.1763; lead -0.03577
+-- certified claims (selective intervals at alpha_sel = khat*q/m = 0.00253; FCR) --
 +--------------------------------+----------+---------+---------+-------------+-------------+--------+-----------+
 | atom                           |   effect |   ci_lo |   ci_hi |   ci_lo_sel |   ci_hi_sel |      t |         p |
 |--------------------------------+----------+---------+---------+-------------+-------------+--------+-----------|
-| x0>=0.598249                   |   0.6972 |  0.3741 |  1.02   |      0.2317 |      1.163  |  4.232 | 2.412e-05 |
-| (x1>=-0.152471)&(x2>=0.141445) |  -0.4578 | -0.6705 | -0.2451 |     -0.7643 |     -0.1513 | -4.221 | 2.533e-05 |
-| (x1>=0.152503)&(x2>=-0.131637) |  -0.3319 | -0.5423 | -0.1215 |     -0.6351 |     -0.0287 | -3.093 | 0.002006  |
+| (x1>=-0.152471)&(x2>=0.141445) |  -0.4637 | -0.7185 | -0.2089 |    -0.8565  |    -0.07091 | -3.569 | 0.0003664 |
+| x0>=0.598249                   |   0.5617 |  0.2199 |  0.9035 |     0.03481 |     1.089   |  3.223 | 0.001288  |
 +--------------------------------+----------+---------+---------+-------------+-------------+--------+-----------+
 -- atom card (est; marginal per-atom effects on S2 and held-out test, never the proposal rows; net across cells via rep.core_fit()) --
 +--------------------------------+-------------+-----------+-------------+----------+---------+------------+-----------+------------+--------------+
@@ -51,15 +50,14 @@ engine vs certified core (test R2): engine 0.1405 vs core 0.18; lead -0.03945
 |--------------------------------+-------------+-----------+-------------+----------+---------+------------+-----------+------------+--------------|
 | x0>=0.598249                   |           1 |    0.2707 |       0.28  |   0.8109 | 0.05098 |     0.8747 |   0.06102 |     0.7143 |       0.7381 |
 | (x1>=-0.152471)&(x2>=0.141445) |          -1 |    0.2453 |       0.246 |  -0.6233 | 0.05198 |    -0.593  |   0.0662  |     0.6612 |       0.6585 |
-| (x1>=0.152503)&(x2>=-0.131637) |          -1 |    0.2444 |       0.25  |  -0.5934 | 0.05263 |    -0.5145 |   0.06593 |     0.6455 |       0.6293 |
 +--------------------------------+-------------+-----------+-------------+----------+---------+------------+-----------+------------+--------------+
 -- penumbra (Thm 6a band; null floor subtracted, est) --
 +-----------------+------------------+--------------+-------------+--------------------------------------+
 |   raw band mass |   m0 (est nulls) |   null floor |   corrected | grade                                |
 |-----------------+------------------+--------------+-------------+--------------------------------------|
-|          148.14 |              279 |       133.66 |       14.48 | est: Storey null count at lambda=0.5 |
+|          192.55 |              236 |       113.08 |       79.47 | est: Storey null count at lambda=0.5 |
 +-----------------+------------------+--------------+-------------+--------------------------------------+
-ledger: 1 carrier certificate appended to demo_book (CD-3C9272B344A2BC67)
+ledger: 1 carrier certificate appended to demo_book (CD-D5B30DE107B075CE)
 book after this run: charged 0.1000 of budget 0.1000, remaining 0.0000
 ```
 
@@ -67,15 +65,15 @@ book after this run: charged 0.1000 of budget 0.1000, remaining 0.0000
 
 **The manifest** pins what ran: content hashes of the data (`x_sha`, `y_sha`), the built [atom](../glossary.md#atoms) dictionary, the configuration, and the instrument's own source (`instrument_sha` is the sha of the facade module that produced this report). Two runs with the same manifest are the same experiment; any silent change to data, dictionary, config, or tooling moves a hash.
 
-**The state line** is [B1](b1-claims.md)'s gate in six numbers: 6000 rows, a pool of 279 atoms, a core of 63 entering the one-pass S2 regression, and khat = 3 certified at BH q = 0.10.
+**The state line** is [B1](b1-claims.md)'s gate in six numbers: 6000 rows, a pool of 286 atoms, a core of 79 entering the one-pass S2 regression, and khat = 2 certified at BH q = 0.10.
 
-**engine vs certified core** is one finding, printed every run: the free gradient-boosted engine against the frozen-dictionary certified core, on held-out test R2. Here the lead is *negative*: the certified three-atom core beats the engine, because this world really is three threshold rules and the engine spends capacity elsewhere. On real panels the lead is often positive; a large positive lead says mass is dark to the dictionary but visible to the engine, which is [B4](b4-darkmass.md)'s subject.
+**engine vs certified core** is one finding, printed every run: the free gradient-boosted engine against the frozen-dictionary certified core, on held-out test R2. Here the lead is *negative*: the certified two-atom core beats the engine, because this world really is two threshold rules and the engine spends capacity elsewhere. On real panels the lead is often positive; a large positive lead says mass is dark to the dictionary but visible to the engine, which is [B4](b4-darkmass.md)'s subject.
 
-**The claims** are partial effects in one joint regression over the 63 core members, so they read jointly, not as standalone effects. The planted `x0` cut is recovered as one atom; the planted `(x1>=0)&(x2>=0)` interaction is recovered as *two* overlapping conjunction cells whose effects split the planted mass between them. That is normal: the dictionary proposes many near-duplicate shards of one true rule, and the joint pass distributes the mass. Read families, not rows.
+**The claims** are partial effects in one joint regression over the 79 core members, so they read jointly, not as standalone effects. The planted `x0` cut is recovered as one atom at the planted threshold. The planted `(x1>=0)&(x2>=0)` interaction is recovered as one conjunction cell next to the planted corner. Both partial effects (0.56 and −0.46) sit below the planted 0.8 and −0.7. That is normal: the dictionary proposes many near-duplicate shards of one true rule (the core holds five other `x0` cuts and eleven other `x1`, `x2` conjunction cells), and the joint pass shares the mass among them. Read families, not rows.
 
-**Selective intervals** are the second CI pair, quoted when the outcome is not 0/1 (on a 0/1 outcome both pairs are withheld, see [the gate on a 0/1 outcome](../manual/sieve.md#gate-on-a-01-outcome)). The marginal `ci_lo, ci_hi` are ordinary 95% intervals and are biased for a *selected* set; `ci_lo_sel, ci_hi_sel` are at alpha_sel = khat·q/m, the FCR-calibrated level for claims that survived selection. Here khat·q/m = 3·0.10/63 ≈ 0.005, so the selective intervals are *wider* than the marginal ones. When khat is large relative to m, alpha_sel can exceed 0.05 and the selective intervals come out *narrower*; both directions are correct, the level tracks the selection.
+**Selective intervals** are the second CI pair, quoted when the outcome is not 0/1 (on a 0/1 outcome both pairs are withheld, see [the gate on a 0/1 outcome](../manual/sieve.md#gate-on-a-01-outcome)). The marginal `ci_lo, ci_hi` are ordinary 95% intervals and are biased for a *selected* set; `ci_lo_sel, ci_hi_sel` are at alpha_sel = khat·q/m, the FCR-calibrated level for claims that survived selection. Here khat·q/m = 2·0.10/79 ≈ 0.0025, so the selective intervals are *wider* than the marginal ones. When khat is large relative to m, alpha_sel can exceed 0.05 and the selective intervals come out *narrower*; both directions are correct, the level tracks the selection.
 
-**The atom card** sits between the claims and the penumbra, labeled est and never budget-bearing. Its header is the contract: these are *marginal per-atom* effects (E[y | fired] minus E[y | not fired], with firing read on S2 and on held-out test, never on the proposal rows that selected the atoms), and the net across cells is `rep.core_fit()`, not a sum of card rows. The two interaction shards are the case that bites: each carries a strong negative when-fired effect, but a row firing both is one physical state, and only the certified tier's fitted value nets it. `rep.core_fit()` returns exactly that column (the certified tier is one OLS of the target on the certified atoms alone), and `rep.core_fit(X_new)` prices fresh rows through the stored dictionary. Declare `unit_cost=` in the certify call and the card adds a net line in the certified direction. Grading those committed directions later on fresh data is [C5](c5-grade.md).
+**The atom card** sits between the claims and the penumbra, labeled est and never budget-bearing. Its header is the contract: these are *marginal per-atom* effects (E[y | fired] minus E[y | not fired], with firing read on S2 and on held-out test, never on the proposal rows that selected the atoms), and the net across cells is `rep.core_fit()`, not a sum of card rows. The card is where the planted sizes show: read marginally, the `x0` cut is worth 0.81 on S2 and 0.87 on test against the planted 0.8, and the interaction cell −0.62 and −0.59 against the planted −0.7. When several certified cells overlap, a row firing more than one of them is one physical state, and only the certified tier's fitted value nets it. `rep.core_fit()` returns exactly that column (the certified tier is one OLS of the target on the certified atoms alone), and `rep.core_fit(X_new)` prices fresh rows through the stored dictionary. Declare `unit_cost=` in the certify call and the card adds a net line in the certified direction. Grading those committed directions later on fresh data is [C5](c5-grade.md).
 
 **The corrected penumbra** takes [B4](b4-darkmass.md)'s raw evidence-band mass and subtracts the estimated null floor (a Storey null count times the exact per-null band mass). What remains is band mass above what pure noise would put there. With a data-adaptive dictionary part of that residue is selection mass from the dictionary build itself; the report's JSON carries that caveat in the block's `note` field.
 

@@ -24,24 +24,24 @@ Output (trimmed to the load-bearing panels):
 +------+------+------+--------+-----------+-----------------------------------------------------------------------------------+------------+--------+---------+
 |    N |   S1 |   S2 |   test |   P atoms | pool composition                                                                  | task       |   seed | refit   |
 |------+------+------+--------+-----------+-----------------------------------------------------------------------------------+------------+--------+---------|
-| 1200 |  450 |  450 |    300 |       451 | {'guideline': 0, 'cut': 200, 'cart': 42, 'onehot': 0, 'harvest': 39, 'conj': 170} | regression |      0 | train   |
+| 1200 |  450 |  450 |    300 |       438 | {'guideline': 0, 'cut': 200, 'cart': 42, 'onehot': 0, 'harvest': 38, 'conj': 158} | regression |      0 | train   |
 +------+------+------+--------+-----------+-----------------------------------------------------------------------------------+------------+--------+---------+
 
 -- sieve (RS proposal on S1: nu=0.50, R=4, entry |t|>=2.0) --
 +---------+-------+---------+----------+-----------+
 |   round |   new |   union |   S1 mse |   max |t| |
 |---------+-------+---------+----------+-----------|
-|       1 |   112 |     112 |  0.80411 |      5.02 |
-|       2 |     5 |     117 |  0.69815 |      2.91 |
-|       3 |     1 |     118 |  0.66332 |      2.09 |
-|       4 |     1 |     119 |  0.64546 |      2.01 |
+|       1 |   105 |     105 |  0.80289 |      5.02 |
+|       2 |     3 |     108 |  0.70784 |      2.91 |
+|       3 |     3 |     111 |  0.65833 |      2.05 |
+|       4 |     0 |     111 |  0.64477 |      1.99 |
 +---------+-------+---------+----------+-----------+
 
 -- certification (one OLS pass on S2, BH q=0.10 over partial-t) --
 +-----+---------+--------+----------+---------+-----------+-----------+-------------+-------------+------------+----------+----------+----------+
 |   P |   union |   core |   k cert |   entry |   use bar |   z(khat) |   zbar core |   zbar pool |   sqrt2lnP |   min|t| |   med|t| |   max|t| |
 |-----+---------+--------+----------+---------+-----------+-----------+-------------+-------------+------------+----------+----------+----------|
-| 451 |     119 |     40 |        0 |       2 |         1 |       nan |        3.02 |        3.69 |        3.5 |      nan |      nan |      nan |
+| 438 |     111 |     45 |        0 |       2 |         1 |       nan |        3.06 |        3.69 |       3.49 |      nan |      nan |      nan |
 +-----+---------+--------+----------+---------+-----------+-----------+-------------+-------------+------------+----------+----------+----------+
 
 -- dark-mass ledger on test (Var(y) = legible + dark-visible-to-engine + floor) --
@@ -52,12 +52,12 @@ Output (trimmed to the load-bearing panels):
 +---------------+-----------------------+---------------------------------------------------+-------------------------------------+
 
 PHASE: I  (instrument refuses: nothing certifiable at q=0.1; refusal vs engine test MSE 1.03 vs 1.029)
-elapsed: 1.2s
+elapsed: 0.6s
 ```
 
 ## Reading it
 
-Notice how hard the run *tried*. On the proposal half, 119 atoms cleared the entry bar: in pure noise, with 451 candidates, some always will; that is what noise does, and the proposal stage is allowed to chase it because nothing it selects is a claim. The greedy core kept 40. Then the one S2 pass under BH(q = 0.10) certified **zero**. The overfitting happened where it is safe (S1 mse "improving" from 0.80 to 0.65 is the sieve fitting noise, on purpose, on the half whose job is to propose) and was refused where it counts.
+Notice how hard the run *tried*. On the proposal half, 111 atoms cleared the entry bar: in pure noise, with 438 candidates, some always will; that is what noise does, and the proposal stage is allowed to chase it because nothing it selects is a claim. The greedy core kept 45. Then the one S2 pass under BH(q = 0.10) certified **zero**. The overfitting happened where it is safe (S1 mse "improving" from 0.80 to 0.65 is the sieve fitting noise, on purpose, on the half whose job is to propose) and was refused where it counts.
 
 The phase line is the verdict in one sentence: **`PHASE: I (instrument refuses)`**, and it shows its work: the refusal baseline (predict the mean) tests at 1.030 against the tuned XGBoost engine's 1.029. *The black box also found nothing here*; it just doesn't have a way to say so. The dark-mass ledger writes the same conclusion in variance units: legible ≈ 0, engine-visible-beyond-certified ≈ 0.0007, everything else floor.
 

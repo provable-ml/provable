@@ -44,7 +44,7 @@ stock reload diff on/off rule  : 5.347e-07 / 0.000e+00
 holdout MSE before -> after    : 0.0908 -> 0.2722  (delta +0.1814 +/- 0.0190)
 price predicted vs realized    : 0.1762 vs 0.1702  (within 25%)
 
-re-audit of model_v2.json      : PASS  (residual family mass 2.6e-17)
+re-audit of model_v2.json      : PASS  (residual family mass 2.5e-17)
 ```
 
 ## Reading it
@@ -54,7 +54,7 @@ Line by line, in the order a reviewer would ask:
 - **Is the family really gone?** Two independent probes on the *edited file*. The structural probe re-transports `model_v2.json` and finds the largest surviving forbidden coefficient: `5.0e-09` against a gate of `1e-4`. The behavioral probe evaluates second differences on the full age×group threshold grid at probed contexts: `6.6e-07` against `1e-3`. Both are [`#exact`](../glossary.md#exact-vs-est): arithmetic facts of the file, not estimates.
 - **Did anything else change?** Off-rule rows after a *stock xgboost reload*: `0.000e+00`: bit-identical, and that zero is a certification gate, not a rounding courtesy.
 - **What did it cost?** Holdout MSE 0.0908 → 0.2722. The pattern was real signal in this world (we planted it), so removing it costs accuracy, which is precisely why the price matters: it was quoted from the spectrum as **0.1762** *before* the edit and realized at **0.1702** on holdout, within the 25% band the certificate grades itself against. You knew the bill before signing.
-- **Does a fresh audit agree?** Re-auditing the edited file at the stated tolerance: PASS, residual family mass 2.6e-17. The comment in the code is the honest part: appended trees are written back in float32 by the native format, so "exact" always means *at the stated tolerance*; the gates are printed on the certificate rather than hidden in the fine print.
+- **Does a fresh audit agree?** Re-auditing the edited file at the stated tolerance: PASS, residual family mass 2.5e-17. The comment in the code is the honest part: appended trees are written back in float32 by the native format, so "exact" always means *at the stated tolerance*; the gates are printed on the certificate rather than hidden in the fine print.
 
 Everything above, plus the findings, the limits panel, and the environment, lands in `dossier_enforce/` as a canonical `evidence.json` (whose hash *is* the certificate id) with human renderings `certificate.md` / `certificate.html`. [A4](a4-verify.md) re-checks it with code that shares nothing with this package.
 

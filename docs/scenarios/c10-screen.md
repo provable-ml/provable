@@ -42,9 +42,9 @@ print(sc)
 +-------------+--------------+---------------+--------------------------+------------------+----------------------------------+--------+------------+-----------+---------+------------------+
 | candidate   |   lam screen |   lam confirm |   lam full (descriptive) | verdict band     |   p_null (exact chi2_J, Cor 4.7) |   DEFF | sign s/c   | verdict   |     gap | m_req eff/rows   |
 |-------------+--------------+---------------+--------------------------+------------------+----------------------------------+--------+------------+-----------+---------+------------------|
-| vendor_a    |       0.1148 |        0.1379 |                   0.1282 | [0.0915, 0.1842] |                         6.61e-07 |   1    | +1/+1      | CONTINUE  |  0.0179 | 6,710 / 13,430   |
-| vendor_b    |       0      |        0      |                   0      | [0.0000, 0.0466] |                         0.952    |   1    | -1/+1      | REJECT    | -0.12   | 453 / 906        |
-| own_build   |       0.1323 |        0.0974 |                   0.1167 | [0.0500, 0.1448] |                         0.000434 |   1.04 | +1/+1      | CONTINUE  | -0.0226 | 4,534 / 9,442    |
+| vendor_a    |       0.1087 |        0.1393 |                   0.1261 | [0.0929, 0.1856] |                         5.16e-07 |   1    | +1/+1      | CONTINUE  |  0.0193 | 5,901 / 11,811   |
+| vendor_b    |       0.0083 |        0      |                   0      | [0.0000, 0.0466] |                         0.898    |   1    | -1/-1      | REJECT    | -0.12   | 453 / 906        |
+| own_build   |       0.1306 |        0.1005 |                   0.1172 | [0.0533, 0.1476] |                         0.000279 |   1.03 | +1/+1      | CONTINUE  | -0.0195 | 5,794 / 11,959   |
 +-------------+--------------+---------------+--------------------------+------------------+----------------------------------+--------+------------+-----------+---------+------------------+
 counts by verdict: CONTINUE 2, REJECT 1
 floor lam_min = 0.1200 [DECLARED]; derivation: the aim floor this study declared
@@ -57,8 +57,8 @@ m_req is the operating requirement of Def 4.4, achieved by the threshold test at
 |   0.05 |           1,318 |          2,638 |
 |   0.1  |             550 |          1,101 |
 +--------+-----------------+----------------+
-trichotomy (Cor 4.15, Table 3): floor 0.1200 vs lam_arch 0.0861 vs lam_cap 0.9971 -> screen, then buy (completion-contingent; the middle verdict is never certifiable, Cor 4.15)
-archive-built floor by exhibition: 0.0974 (largest confirmed lam_hat among archive-built candidates; the exhibiting band certifies the build verdict, Cor 4.15)
+trichotomy (Cor 4.15, Table 3): floor 0.1200 vs lam_arch 0.0865 vs lam_cap 0.9974 -> screen, then buy (completion-contingent; the middle verdict is never certifiable, Cor 4.15)
+archive-built floor by exhibition: 0.1005 (largest confirmed lam_hat among archive-built candidates; the exhibiting band certifies the build verdict, Cor 4.15)
 PASS is one-sided valid for the raw reliability: aim error understates only (Thm 4.11(i)). REJECT is decision-valid for the declared promise only (Thm 4.11(iv)).
 [K = 3: the screen-slice ranking values are maxima over K selections and print descriptive; the verdict bands sit on the disjoint confirm slice, honest because the selection is independent of the confirm statistic (Thm 5.7); an unsplit winner quote would overstate by up to sqrt(2 log K) noise scale (Thm 5.6(iv))]
 [lam_cap is the upper envelope of Def 4.14: lam_arch^2 plus the walled remainder share, the walled aim budget bounded by the aim projection of the identified sum; est]
@@ -88,7 +88,7 @@ print(sc)
 +-------------+--------------+---------------+--------------------------+------------------+----------------------------------+--------+------------+-----------+---------+------------------+
 | candidate   |   lam screen |   lam confirm |   lam full (descriptive) | verdict band     |   p_null (exact chi2_J, Cor 4.7) |   DEFF | sign s/c   | verdict   |     gap | m_req eff/rows   |
 |-------------+--------------+---------------+--------------------------+------------------+----------------------------------+--------+------------+-----------+---------+------------------|
-| vendor_a    |            0 |        0.0226 |                        0 | [0.0000, 0.0331] |                            0.673 |   1.01 | -1/+1      | REJECT    | -0.5634 | 10 / 10          |
+| vendor_a    |       0.0498 |             0 |                   0.0306 | [0.0000, 0.0647] |                           0.0755 |   1.08 | +1/+1      | REJECT    | -0.5328 | 11 / 12          |
 +-------------+--------------+---------------+--------------------------+------------------+----------------------------------+--------+------------+-----------+---------+------------------+
 counts by verdict: REJECT 1
 floor lam_min = 0.5634 [purchase order: guaranteed reliability lam_A at the declared promise (unlock at 1-delta)]; lam* = 0.3509 beside it
@@ -97,9 +97,9 @@ m_req is the operating requirement of Def 4.4, achieved by the threshold test at
 +--------+-----------------+----------------+
 |   dlam |   m_req (m_eff) |   m_req (rows) |
 |--------+-----------------+----------------|
-|   0.02 |           3,656 |          3,701 |
-|   0.05 |             635 |            643 |
-|   0.1  |             180 |            182 |
+|   0.02 |           3,656 |          3,950 |
+|   0.05 |             635 |            686 |
+|   0.1  |             180 |            195 |
 +--------+-----------------+----------------+
 trichotomy (Cor 4.15, Table 3): floor 0.5634 vs lam_arch n/a vs lam_cap n/a -> not available: pass findings= from characterize to place lam_arch and lam_cap on the line
 PASS is one-sided valid for the raw reliability: aim error understates only (Thm 4.11(i)). REJECT is decision-valid for the declared promise only (Thm 4.11(iv)).

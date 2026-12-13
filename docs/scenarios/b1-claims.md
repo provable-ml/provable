@@ -21,61 +21,61 @@ cd = CertifiedDiscovery(stability_reps=8, seed=0)
 report = cd.run(X, y)
 ```
 
-Output (the report prints itself; theory panel and dark-mass ledger trimmed here; [B4](b4-darkmass.md) reads those):
+Output (the report prints itself; halo, performance, theory panel and dark-mass ledger trimmed here; [B4](b4-darkmass.md) reads those):
 
 ```text
 ================ certified-discovery report ================
 +------+------+------+--------+-----------+-------------------------------------------------------------------------------------+------------+--------+---------+
 |    N |   S1 |   S2 |   test |   P atoms | pool composition                                                                    | task       |   seed | refit   |
 |------+------+------+--------+-----------+-------------------------------------------------------------------------------------+------------+--------+---------|
-| 6000 | 2250 | 2250 |   1500 |      3348 | {'guideline': 0, 'cut': 2400, 'cart': 715, 'onehot': 0, 'harvest': 38, 'conj': 195} | regression |      0 | train   |
+| 6000 | 2250 | 2250 |   1500 |      3350 | {'guideline': 0, 'cut': 2400, 'cart': 715, 'onehot': 0, 'harvest': 40, 'conj': 195} | regression |      0 | train   |
 +------+------+------+--------+-----------+-------------------------------------------------------------------------------------+------------+--------+---------+
 
 -- sieve (RS proposal on S1: nu=0.50, R=4, entry |t|>=2.0) --
 +---------+-------+---------+----------+-----------+
 |   round |   new |   union |   S1 mse |   max |t| |
 |---------+-------+---------+----------+-----------|
-|       1 |   300 |     300 |  0.84424 |      9.33 |
-|       2 |   113 |     413 |  0.6397  |      5.58 |
-|       3 |    24 |     437 |  0.55714 |      3.21 |
-|       4 |    21 |     458 |  0.51244 |      2.51 |
+|       1 |   300 |     300 |  0.84505 |      9.11 |
+|       2 |   117 |     417 |  0.63904 |      5.45 |
+|       3 |    25 |     442 |  0.5542  |      3.13 |
+|       4 |    16 |     458 |  0.51626 |      2.76 |
 +---------+-------+---------+----------+-----------+
 
 -- certification (one OLS pass on S2, BH q=0.10 over partial-t) --
 +------+---------+--------+----------+---------+-----------+-----------+-------------+-------------+------------+----------+----------+----------+
 |    P |   union |   core |   k cert |   entry |   use bar |   z(khat) |   zbar core |   zbar pool |   sqrt2lnP |   min|t| |   med|t| |   max|t| |
 |------+---------+--------+----------+---------+-----------+-----------+-------------+-------------+------------+----------+----------+----------|
-| 3348 |     458 |    120 |        3 |       2 |         1 |      3.02 |        3.34 |        4.17 |       4.03 |     3.94 |     4.99 |     8.11 |
+| 3350 |     458 |    120 |        3 |       2 |         1 |      3.02 |        3.34 |        4.17 |       4.03 |     4.17 |     4.85 |     8.55 |
 +------+---------+--------+----------+---------+-----------+-----------+-------------+-------------+------------+----------+----------+----------+
 
--- certified claims (S2 one-pass partial effects; raw predicate scale; top 15 by p) --
-+----------------+---------+----------+---------+---------+------+----------+-----------+-------+-------+
-| atom           | src     |   effect |   ci_lo |   ci_hi |    t |        p | tier      |   f_A |   f_F |
-|----------------+---------+----------+---------+---------+------+----------+-----------+-------+-------|
-| x7>=0.607282   | harvest |   0.5349 |  0.4055 |  0.6642 | 8.11 | 8.44e-16 | invariant |  1    |  1    |
-| x55>=0.991179  | cart    |   0.4873 |  0.2958 |  0.6788 | 4.99 | 6.55e-07 | invariant |  1    |  1    |
-| x101>=0.128156 | cut     |   0.1823 |  0.0917 |  0.2729 | 3.94 | 8.24e-05 | fragile   |  0.25 |  0.88 |
-+----------------+---------+----------+---------+---------+------+----------+-----------+-------+-------+
+-- certified claims (S2 one-pass partial effects; raw predicate scale; top 15 by p; selective intervals at alpha_sel = khat*q/m = 0.0025, FCR) --
++----------------+---------+----------+-------------+-------------+------+----------+-----------+-------+-------+
+| atom           | src     |   effect |   ci_lo_sel |   ci_hi_sel |    t |        p | tier      |   f_A |   f_F |
+|----------------+---------+----------+-------------+-------------+------+----------+-----------+-------+-------|
+| x7>=0.586337   | harvest |   0.517  |      0.334  |      0.7    | 8.55 | 2.31e-17 | invariant |  1    |  1    |
+| x55>=0.991179  | cart    |   0.4721 |      0.1773 |      0.7668 | 4.85 | 1.34e-06 | invariant |  1    |  1    |
+| x101>=0.128156 | cut     |   0.1929 |      0.0528 |      0.333  | 4.17 | 3.21e-05 | fragile   |  0.25 |  0.62 |
++----------------+---------+----------+-------------+-------------+------+----------+-----------+-------+-------+
 
 -- residual scan on train after certified core (marginal |t|, sigma_r-studentized) --
-+----------------+---------+--------------------+
-| |t| band       |   atoms |   mass sum(t^2-1)+ |
-|----------------+---------+--------------------|
-| (0, 1]         |    2032 |                0   |
-| (1, 2]         |     964 |             1036.1 |
-| (2, 4.17447]   |     299 |             1708.9 |
-| (4.17447, inf] |      53 |             2326.1 |
-+----------------+---------+--------------------+
-(… theory panel, dark-mass ledger, predicted-vs-observed trimmed …)
++---------------+---------+--------------------+
+| |t| band      |   atoms |   mass sum(t^2-1)+ |
+|---------------+---------+--------------------|
+| (0, 1]        |    2029 |                0   |
+| (1, 2]        |     975 |             1047.9 |
+| (2, 4.1746]   |     295 |             1680.9 |
+| (4.1746, inf] |      51 |             2252.4 |
++---------------+---------+--------------------+
+(… halo, performance, theory panel, dark-mass ledger, predicted-vs-observed trimmed …)
 
-PHASE: II-b (estimated frame-blind margin M_C <= 0); engine lead 0.059 vs in-span toll cap 0.552 (excess, if any, = off-span wall D_perp + proxy slack)
-stability: B=8 replicates, certified-set sizes [5, 8, 5, 7, 4, 7, 7, 4]
-elapsed: 47.2s
+PHASE: II-b (estimated frame-blind margin M_C <= 0); engine lead 0.0601 vs in-span toll cap 0.552 (excess, if any, = off-span wall D_perp + proxy slack)
+stability: B=8 replicates, certified-set sizes [5, 7, 5, 6, 4, 7, 6, 4]
+elapsed: 28.8s
 ```
 
 ## Reading it
 
-Out of 3,348 candidate atoms built from 300 columns, the ledger certifies **three claims**. `x7>=0.607` and `x55>=0.991` are exactly the planted thresholds, effects within a CI of the planted 0.50 and 0.40, **invariant** across all 8 replicates. `x101>=0.128` is the conjunction's footprint certified as a main effect: real family, [fragile](../glossary.md#stability-tiers) identity (`f_A=0.25`, `f_F=0.88`). The sieve knows *something* lives at x101, and says out loud that it hasn't pinned the exact cell. None of the 296 noise columns certified.
+Out of 3,350 candidate atoms built from 300 columns, the ledger certifies **three claims**. `x7>=0.586` and `x55>=0.991` sit on the planted thresholds 0.6 and 1.0 to within the dictionary's grid, effects within a CI of the planted 0.50 and 0.40, **invariant** across all 8 replicates. `x101>=0.128` is the conjunction's footprint certified as a main effect: real family, [fragile](../glossary.md#stability-tiers) identity (`f_A=0.25`, `f_F=0.62`). The sieve knows *something* lives at x101, and says out loud that it hasn't pinned the exact cell. None of the 296 noise columns certified.
 
 ## Where is x23?
 
@@ -85,18 +85,18 @@ The fourth planted effect, `x23 >= 0.0` at −0.45, is missing, and the instrume
 import numpy as np
 tv = np.asarray(cd.core_res_.tvalues)[1:]
 for pos, j in enumerate(cd.core_):
-    if 'x23' in cd.atom_names_[j] and '&' not in cd.atom_names_[j]:
+    if cd.atom_names_[j].startswith('x23>=') and '&' not in cd.atom_names_[j]:
         print(f"{cd.atom_names_[j]:18s} S2 partial t = {tv[pos]:+.2f}")
 ```
 
 ```text
-x23>=-0.117574     S2 partial t = -2.36
-x23>=0.143936      S2 partial t = -2.51
+x23>=0.143936      S2 partial t = -2.30
+x23>=-0.117574     S2 partial t = -2.53
 ```
 
 The dictionary carried two near-duplicate cuts straddling the true 0.0 threshold; **both** entered the core, and the effect's evidence split between them: two partial t's of ≈ −2.4 where one representative would have carried ≈ −7. BH grades *identities*, not families, and declined both. That is the conservative direction: the certified list stays clean; the miss is priced, not papered over.
 
-And the report announces it, twice. The residual scan shows **53 atoms above the certification bar** (mass 2326) still uncertified, and the completion check prints `stationary: False`, the instrument's own statement that signal remains beyond this ledger. The stability line agrees: replicate certified-set sizes run 4–8 against the primary 3: different splits resolve the split-evidence tie differently. A `PASS`-shaped silence would have been a lie; this is a refusal to overclaim, with the leftover located.
+And the report announces it, twice. The residual scan shows **51 atoms above the certification bar** (mass 2252) still uncertified, and the completion check in the theory panel reads `< entry: False | < zbar: False`, the instrument's own statement that signal remains beyond this ledger. The stability line agrees: replicate certified-set sizes run 4–7 against the primary 3: different splits resolve the split-evidence tie differently. A `PASS`-shaped silence would have been a lie; this is a refusal to overclaim, with the leftover located.
 
 ## What's guaranteed
 

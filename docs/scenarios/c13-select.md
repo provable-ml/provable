@@ -47,28 +47,28 @@ print(f"stepwise  {cols} (forward, BIC, in-sample): held-out log-loss {log_loss(
 
 ```text
 -- Selection (the loop on owned columns; logistic class; split interleaved-day; bands one-sided at 0.05; price rule bic) --
-base-rate log-loss on the confirm slice 0.69313; exhibited ceiling on all candidates 0.51263 (flexible learner, confirm slice) [est]
+base-rate log-loss on the confirm slice 0.69313; exhibited ceiling on all candidates 0.51449 (flexible learner, confirm slice) [est]
 +---------+-----------+------------+------------------------+------------------------+---------+---------------+--------------+----------------------+----------+
 |   round | verdict   | admitted   | model-free value       | class gain             |   price |   loss before |   loss after |   class shadow after |   enrich |
 |---------+-----------+------------+------------------------+------------------------+---------+---------------+--------------+----------------------+----------|
-|       0 | acquire   | x0         | +0.06413 (lo +0.04901) | -0.00005 (lo -0.00054) | 0.00104 |       0.69313 |      0.61461 |             -0.01439 |        1 |
-|       1 | acquire   | x1         | +0.05741 (lo +0.04333) | +0.05498 (lo +0.04199) | 0.00207 |       0.61461 |      0.55964 |             -0.01195 |        1 |
-|       2 | acquire   | x2         | +0.04362 (lo +0.02939) | +0.04485 (lo +0.03194) | 0.00207 |       0.55964 |      0.51479 |             -0.01318 |        1 |
-|       3 | acquire   | x3         | +0.01384 (lo +0.00602) | +0.01294 (lo +0.00758) | 0.00207 |       0.51479 |      0.50185 |             -0.01227 |        1 |
+|       0 | acquire   | x0         | +0.06530 (lo +0.05023) | -0.00005 (lo -0.00054) | 0.00104 |       0.69313 |      0.61461 |             -0.01322 |        1 |
+|       1 | acquire   | x1         | +0.05821 (lo +0.04410) | +0.05498 (lo +0.04199) | 0.00207 |       0.61461 |      0.55964 |             -0.00998 |        1 |
+|       2 | acquire   | x2         | +0.04220 (lo +0.02814) | +0.04485 (lo +0.03194) | 0.00207 |       0.55964 |      0.51479 |             -0.01263 |        1 |
+|       3 | acquire   | x3         | +0.01465 (lo +0.00632) | +0.01294 (lo +0.00758) | 0.00207 |       0.51479 |      0.50185 |             -0.01092 |        1 |
 |       4 | stall     |            |                        |                        |         |       0.50185 |              |                      |          |
 +---------+-----------+------------+------------------------+------------------------+---------+---------------+--------------+----------------------+----------+
 candidates at the last round (4); verdict bands at level 0.05 over the candidates on the confirm slice; ranking by the cross-fitted screen-slice value:
 +-------------+-------------+--------------------+-------------+--------------+-------------+---------+--------------------------------------------+
 | candidate   |   rank stat |   model-free value |   lower end |   class gain |   lower end |   price | status                                     |
 |-------------+-------------+--------------------+-------------+--------------+-------------+---------+--------------------------------------------|
-| x4          |    -0.00099 |           -0.00335 |    -0.01057 |      0.00094 |    -9e-05   | 0.00207 | no exhibited value beyond the admitted set |
-| x5          |     0.00206 |           -0.00242 |    -0.01106 |      0.00043 |    -0.00067 | 0.00207 | no exhibited value beyond the admitted set |
-| x6          |    -0.0024  |            0.00368 |    -0.00355 |      0.0022  |    -0.0003  | 0.00207 | no exhibited value beyond the admitted set |
-| x7          |    -0.00027 |           -0.00365 |    -0.01138 |     -0.00014 |    -0.00052 | 0.00207 | no exhibited value beyond the admitted set |
-| x8          |    -0.00349 |           -0.00177 |    -0.00856 |     -0.00034 |    -0.0016  | 0.00207 | no exhibited value beyond the admitted set |
-| x9          |    -0.00077 |           -0.0029  |    -0.01105 |     -0.00021 |    -0.00334 | 0.00207 | no exhibited value beyond the admitted set |
-| x10         |    -0.00079 |           -0.00355 |    -0.01062 |      4e-05   |    -0.00186 | 0.00207 | no exhibited value beyond the admitted set |
-| x11         |    -0.00043 |            0.0011  |    -0.00668 |     -0.00093 |    -0.0024  | 0.00207 | no exhibited value beyond the admitted set |
+| x4          |    -0.00099 |           -0.00294 |    -0.01169 |      0.00094 |    -9e-05   | 0.00207 | no exhibited value beyond the admitted set |
+| x5          |     0.00332 |           -0.00723 |    -0.01521 |      0.00043 |    -0.00067 | 0.00207 | no exhibited value beyond the admitted set |
+| x6          |    -0.0024  |            0.00312 |    -0.004   |      0.0022  |    -0.0003  | 0.00207 | no exhibited value beyond the admitted set |
+| x7          |     0.00062 |           -0.00381 |    -0.01161 |     -0.00014 |    -0.00052 | 0.00207 | no exhibited value beyond the admitted set |
+| x8          |    -0.00349 |           -0.00464 |    -0.01193 |     -0.00034 |    -0.0016  | 0.00207 | no exhibited value beyond the admitted set |
+| x9          |     0.00043 |           -0.00567 |    -0.01395 |     -0.00021 |    -0.00334 | 0.00207 | no exhibited value beyond the admitted set |
+| x10         |    -0.00079 |           -0.00347 |    -0.01133 |      4e-05   |    -0.00186 | 0.00207 | no exhibited value beyond the admitted set |
+| x11         |     0.00394 |            6e-05   |    -0.00751 |     -0.00093 |    -0.0024  | 0.00207 | no exhibited value beyond the admitted set |
 +-------------+-------------+--------------------+-------------+--------------+-------------+---------+--------------------------------------------+
 admitted ['x0', 'x1', 'x2', 'x3'] at enrichment level 1; final confirm log-loss 0.50185 (reduction +0.19128 from the base rate)
 class-fit parameter budget 100 (997 events on the screen slice at 10 events per parameter); parameters in the final class 8

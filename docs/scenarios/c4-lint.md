@@ -1,8 +1,17 @@
 # C4 · Price what that pipeline did
 
-No instrumentation required: describe any past analysis as a declared run record, and the linter prices it against the statements of record, check by check, each row carrying its source tag.
+No instrumentation required: describe any past analysis as a declared run record, and the linter prices it against the statements of record, check by check, each row carrying its source tag. In the record below, `L` is the lineage of the rows the legacy analysis tested on.
 
 ```python
+import numpy as np, pandas as pd
+import provable as pv
+from provable import certificates as ct
+
+panel = pd.DataFrame({"x": np.arange(1000.0)})                      # the table the legacy analysis ran on
+sid, aliases = ct.source_identity(panel)
+day = pd.Timestamp("2025-01-01", tz="UTC").to_pydatetime()
+L = ct.Lineage.of(ct.Slice(source_id=sid, dataset_tag="legacy", rows=frozenset(range(500, 1000)), t0=day, t1=day, aliases=aliases))
+
 r = ct.RunRecord(name="legacy screen-then-gate", instrumented=False, q=0.10, m=60, khat=4,
                  test_rows=L,
                  screen=ct.ScreenDecl(threshold=1.0, rows=L, label="|t|>=1 prescreen on the gate rows"),

@@ -1,15 +1,6 @@
 # A1 · Examine: what is this model actually using?
 
-You have a trained XGBoost model, perhaps one you didn't train. Feature-importance plots give you rankings; SHAP gives you sampled attributions. Neither tells you *the rules*: which exact conjunctions of thresholds the model fires, with what weights. `provable` reads that list, the [atom spectrum](../glossary.md#atoms), from the model file, exactly, with no sampling. From 0.10.0 the one-call form is `provable.examine(model, X)`, which returns the same anatomy this page builds by hand:
-
-```python
-ana = pv.examine('model.json', X_val)
-print(ana.describe())        # model summary, link space handled
-top = ana.spectrum.families(X_val)[:5]        # ranked by removal cost
-ana.spectrum.describe_family(top[0], X_val)   # magnitude, removal cost, share, joint value
-```
-
-`examine` wraps the spectrum you are about to build, plus the family enumeration, group rollups, and the transport share, in one object; every number in it is the same `#exact` arithmetic as below.
+You have a trained XGBoost model, perhaps one you didn't train. Feature-importance plots give you rankings; SHAP gives you sampled attributions. Neither tells you *the rules*: which exact conjunctions of thresholds the model fires, with what weights. `provable` reads that list, the [atom spectrum](../glossary.md#atoms), from the model file, exactly, with no sampling. The one-call form, `provable.examine(model, X)`, is shown [at the end of this page](#the-one-call-form).
 
 This is the running example the other A-scenarios continue: a small credit-style dataset with a pattern deliberately planted in the world (applicants under 35 in `group_A` are penalized) and a stock `XGBRegressor` trained on it.
 
@@ -60,16 +51,16 @@ Output:
 atoms: 4860   features used: ['age', 'income', 'tenure', 'group_A', 'util']
 
 top 10 rules by |coefficient|:
-  +0.4406   income>=125.66 & util>=0.048
-  -0.4081   group_A>=1
-  +0.2553   income>=110.79 & util>=0.048
-  +0.2047   age>=35.1 & group_A>=1
-  -0.1706   group_A>=1 & util>=0.013
-  +0.1556   age>=34.8 & group_A>=1
-  -0.1478   income>=125.66 & util>=0.335
-  -0.1455   age>=25 & tenure>=2.8
-  +0.1330   tenure>=12.8
-  -0.1309   income>=110.79
+  -0.7896   group_A>=1
+  +0.5314   age>=34.8 & group_A>=1
+  +0.2174   age>=35.1 & group_A>=1
+  +0.2137   income>=110.79 & util>=0.048
+  -0.1940   income>=110.79
+  -0.1297   tenure>=0.1
+  +0.1201   income>=125.66
+  +0.1088   income>=67.45
+  -0.1088   income>=67.45 & group_A>=1
+  +0.1069   age>=79 & util>=0.056
 ```
 
 The listing was produced by the exact script above[^run]; run it and you get this table, byte for byte. The coefficients look nothing like the ones planted in `y`, and they should not: this is the model rewritten in a different basis. 200 trees became 4,860 signed AND-rules over `>=` thresholds, and the sum of those rules **is** the model: same predictions, to floating point (the measured identities are on [What "exact" means](../manual/exact.md)).
@@ -78,9 +69,61 @@ The listing was produced by the exact script above[^run]; run it and you get thi
 
 ## Reading it
 
-The planted pattern is sitting in the open. The model learned the `age < 35 & group_A` penalty as a pair of atoms: `group_A>=1` at **−0.41** (everyone in the group starts penalized) partially refunded by `age>=35.1 & group_A>=1` at **+0.20** and `age>=34.8 & group_A>=1` at **+0.16** (the over-35 members get most of it back). A `>=`-vocabulary complement of "under 35 in group A", readable from the file alone: no data, no sampling, no attribution method.
+The planted pattern is sitting in the open. The model learned the `age < 35 & group_A` penalty as three atoms: `group_A>=1` at **−0.79** (everyone in the group starts penalized) refunded by `age>=34.8 & group_A>=1` at **+0.53** and `age>=35.1 & group_A>=1` at **+0.22** (the over-35 members get most of it back). A `>=`-vocabulary complement of "under 35 in group A", readable from the file alone: no data, no sampling, no attribution method.
 
 Note what this listing is *not*: it is not an importance ranking, and it carries no claim about the world. It is an inventory: every rule in the artifact, exactly. Whether a rule is *allowed* is [A2](a2-audit.md)'s question; whether it reflects the *world* is the [bridge](bridge.md)'s.
+
+## The one-call form
+
+`examine` wraps the spectrum built above, plus the family enumeration, group rollups, and the transport share, in one object. Every number in it is the same `#exact` arithmetic as above.
+
+```python
+import provable as pv
+
+ana = pv.examine('model.json', X_val, top=5)
+print(ana)                   # model summary, spectrum summary, families ranked by removal cost
+top = ana.families.head(5)   # the family table is a DataFrame
+```
+
+```text
+-- examine: model anatomy --
++--------------------------+------------------+
+| model                    |                  |
+|--------------------------+------------------|
+| objective                | reg:squarederror |
+| trees                    | 200              |
+| max_depth                | 4                |
+| leaves                   | 3078             |
+| num_feature              | 5                |
+| features_split_on        | 5                |
+| features_unused          | 0                |
+| base_score_stored        | 0.5              |
+| base_score_margin        | 0.5              |
+| xgboost_artifact_version | 3.4.0            |
++--------------------------+------------------+
++------------------+------------------------------------+
+| spectrum         |                                    |
+|------------------+------------------------------------|
+| atoms            | 4859                               |
+| by_order         | {1: 478, 2: 2417, 3: 1683, 4: 281} |
+| features_used    | 5                                  |
+| intercept_margin | 0.3221447369949999                 |
+| ranking          | magnitude (sample-free ceiling)    |
++------------------+------------------------------------+
+-- families (magnitude = sum abs coefficient, sample-free ceiling; removal cost = mean squared family component on this data, priced before any edit; joint value = signed sum where all predicates fire) --
++---------------+---------+-----------+-------------+----------------+---------+---------------+-------------+
+| support       |   order |   n_atoms |   magnitude |   removal_cost |   share |   joint_value |   rows_used |
+|---------------+---------+-----------+-------------+----------------+---------+---------------+-------------|
+| group_A       |       1 |         1 |      0.7896 |        0.2536  |  2.362  |       -0.7896 |        1500 |
+| age * group_A |       2 |        34 |      1.277  |        0.1875  |  1.747  |        0.8873 |        1500 |
+| util          |       1 |       125 |      2.163  |        0.1018  |  0.9481 |       -0.3494 |        1500 |
+| age           |       1 |       118 |      1.985  |        0.05906 |  0.5502 |       -0.557  |        1500 |
+| age * util    |       2 |       359 |      5.357  |        0.02536 |  0.2363 |        0.3013 |        1500 |
++---------------+---------+-----------+-------------+----------------+---------+---------------+-------------+
+(25 further families enumerated; full table in .families)
+```
+
+It is the same file read once more: these 4,859 atoms plus the constant term (`intercept_margin`) are the 4,860 of the listing above. The two families that cost most to remove are `group_A` and `age * group_A`, the planted pattern.
 
 ## What's guaranteed
 
