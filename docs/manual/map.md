@@ -141,6 +141,9 @@ MODEL VERIFICATION
   0.13.0  the harvested cuts come from an engine fitted on S1 only
           (harvest_rows); the claims table carries the selective
           intervals; a model with a categorical split is refused (R-10)
+  0.14.0  the gate's p-value on a 0/1 outcome is computed under each atom's
+          own null with a saddlepoint tail (gate); intervals withheld there;
+          a variance check beside the OLS gate on other outcomes
 ==============================================================================
 ```
 
