@@ -144,6 +144,9 @@ MODEL VERIFICATION
   0.14.0  the gate's p-value on a 0/1 outcome is computed under each atom's
           own null with a saddlepoint tail (gate); intervals withheld there;
           a variance check beside the OLS gate on other outcomes
+  0.15.0  the shadow rule's default is 0.5 (conj_shadow): no conjunction
+          covers half or more of either of its parts. 0.9 restores the
+          conjunctions of 0.14.0 and earlier
 ==============================================================================
 ```
 
