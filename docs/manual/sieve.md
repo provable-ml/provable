@@ -13,7 +13,7 @@ The gate is one selection-conditional OLS pass on the reserved half S2 with BH(q
 
 ## Key parameters (defaults)
 
-`fdr_q=0.10`, `rounds=4`, `entry_t=2.0`, `entry_cap=300`, `core_cap=120`, `core_tmin=1.0`, `n_cuts=8`, `cart_cuts=True`, `n_harvest=40`, `interactions=True` (shadow rule `conj_shadow=0.9`), `prune_support=0.005`, `prune_dup_r=0.98`, `gate='auto'`, `halo='auto'`, `refit_scope='train'`, `test_frac=0.25`, `s2_frac=0.5`, `stability_reps=0`, `xgb_params=None` (600 trees, lr .05, depth 6, hist, early stop 50), `seed=0`. Full table with meanings in the class docstring.
+`fdr_q=0.10`, `rounds=4`, `entry_t=2.0`, `entry_cap=300`, `core_cap=120`, `core_tmin=1.0`, `n_cuts=8`, `cart_cuts=True`, `n_harvest=40`, `interactions=True` (shadow rule `conj_shadow=0.5`), `prune_support=0.005`, `prune_dup_r=0.98`, `gate='auto'`, `halo='auto'`, `refit_scope='train'`, `test_frac=0.25`, `s2_frac=0.5`, `stability_reps=0`, `xgb_params=None` (600 trees, lr .05, depth 6, hist, early stop 50), `seed=0`. The keywords that have a section below are described there, and the notes in the constructor of `CertifiedDiscovery` (`src/provable/sieve.py`) carry the same meanings beside the code.
 
 Binary `y ⊆ {0, 1}` runs as a linear probability model (the paper's Adult convention): MSE/Brier is the primary metric, AUC is also reported; predictions are not clipped to [0, 1]. The gate's p-value on such an outcome is described under [Gate on a 0/1 outcome](#gate-on-a-01-outcome).
 
@@ -35,6 +35,18 @@ All default-off. When off they change nothing in the run (claims, report dict, p
 **`harvest_rows='s1'`** (keyword-only, the default). The engine is fitted on S1 + S2, so a threshold harvested from its trees is a function of the S2 outcomes, the rows the gate then tests on, and a null atom built on it reaches the gate with an inflated statistic. The harvest (`n_harvest`, and `n_path_harvest` when on) is therefore taken from a second engine, same parameters, fitted on S1 only (`harvest_engine_` on the object). The engine itself, its predictions and its benchmark row are unchanged. Every atom's support is then fixed without the S2 outcomes, as it already was for the CART cuts, the sieve and the forward core: replace the S2 outcomes and the dictionary, the union, the forward core and the tested family do not move.
 
 A run with `n_harvest=0` and `n_path_harvest=0` fits no second engine and is untouched. A run that harvests differs from 0.12.1 and earlier in its harvested atoms, and so can differ in its claims. **`harvest_rows='train'`** restores the earlier harvest (same atoms, same family, same numbers) and says so: a `harvest` entry in the report's setup block and a line in the printed report state that the FDR statement does not cover harvested atoms or the conjunctions built on them. When a 0/1 outcome has one class on the S1 fitting rows, no second engine is fitted, nothing is harvested, and the same entry says so. The simulation record is `validation/sieve_gate.py` ([tests](tests.md#validation-records)).
+
+## Conjunctions and the shadow rule
+
+**`conj_shadow=0.5`** (the default). With `interactions=True` the dictionary pairs its best-scoring atoms on S1 into conjunctions (`n_parents=12` by `n_children=30`). A pair is built only when its share of the S1 rows is under `conj_shadow` times the share of its smaller part. At 0.5 no conjunction covers half or more of either of its parts.
+
+The reason is the shadow. A conjunction that covers most of an atom is nearly that atom. The forward core can take it in the atom's place, or both reach the gate, where each is tested for what it adds beyond the other and neither may pass. On 200 worlds with one planted atom on a 0/1 column, about 4 standard errors strong on S2, the atom is certified in 0.630 of them at 0.5 and in 0.120 at 0.9. For a planted cut of the same strength on a continuous column, a cut near it is certified in 0.305 of the worlds against 0.060.
+
+The cost is the conjunction the rule does not build: one that covers half or more of one of its parts. The run then certifies the part, which is true on average and names the wrong shape. Two atoms on independent columns are paired only when both hold on fewer than half of the rows, so an atom that holds on more than half of the rows enters no conjunction with an atom on an independent column. That includes every cut `x>=t` with `t` below the median of `x`. On 200 worlds whose planted conjunction covers 0.6 of one of its parts, 0.9 certifies the conjunction by name in 0.900 of them. 0.5 builds it in none, and certifies the part it covers in every world and the other part in 0.665. At a little over half that strength 0.9 names the conjunction in 0.455 of the worlds, and 0.5 certifies one of its parts in 0.765.
+
+The rule reads the columns on the S1 rows and never the outcome. It changes which atoms are proposed, not how they are tested. On 600 worlds of pure noise the share with a certified atom is 0.110 at 0.5 and 0.102 at 0.9 for q = 0.10, a difference of 0.008 with a paired standard error of 0.013.
+
+**`conj_shadow=0.9`** restores the conjunctions of 0.14.0 and earlier (same atoms, same family, same numbers). A run at the default differs from 0.14.0 and earlier in its conjunctions, and so can differ in its claims. A run with `interactions=False` builds no conjunction and does not read the keyword. The simulation record is `validation/conj_shadow.py` ([tests](tests.md#validation-records)), and the property is locked by `tests/test_conj_shadow_default.py`.
 
 ## Gate on a 0/1 outcome
 

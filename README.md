@@ -17,7 +17,7 @@ each answer priced in bits by the holdout's own log, so a certificate taken afte
 still holds at its stated level. A watch follows deployed rows against a certified level,
 and a route screens a choice on the training rows before it reaches the holdout.
 
-- **Tests that ship with the code:** 304 pytest tests, among them the 173 locks of the certificate layer, the 17-item acceptance ledger (`tests/selftest.py`, T1-T7), and a verifier mutation battery.
+- **Tests that ship with the code:** 308 pytest tests, among them the 173 locks of the certificate layer, the 17-item acceptance ledger (`tests/selftest.py`, T1-T7), and a verifier mutation battery.
 - **Independent verification:** every audit and enforce certificate is re-checked by `provable-verify` - numpy + stdlib only, zero shared code with the engine, machine-enforced in CI. A holdout's certificates are recomputed from its book by `audit`.
 - **Reproducibility:** the archived version 0.9.0 of this package (DOI 10.5281/zenodo.21819947) reproduces every number in the papers.
 - **Version 0.12**, the first release on PyPI since 0.9.0 (0.10 and 0.11 were development milestones). The 0.9.0 verification surface is frozen inside it; it adds the certificate layer (Scenarios C1-C23 in the documentation). It becomes **1.0.0 when the evidence-bundle schema and the public API freeze** (see Road to 1.0.0).
@@ -271,10 +271,12 @@ ahead, M_C ≤ 0), III-like (certified core ahead on test).
 
 Key parameters (defaults): `fdr_q=0.10`, `rounds=4`, `entry_t=2.0`, `entry_cap=300`,
 `core_cap=120`, `core_tmin=1.0`, `n_cuts=8`, `cart_cuts=True`, `n_harvest=40`,
-`interactions=True` (shadow rule `conj_shadow=0.9`), `prune_support=0.005`,
+`interactions=True` (shadow rule `conj_shadow=0.5`), `prune_support=0.005`,
 `prune_dup_r=0.98`, `halo='auto'`, `refit_scope='train'`, `test_frac=0.25`,
 `s2_frac=0.5`, `stability_reps=0`, `xgb_params=None` (600 trees, lr .05, depth 6,
-hist, early stop 50), `seed=0`. Full table with meanings in the class docstring.
+hist, early stop 50), `seed=0`. The keywords with a paragraph below are described there,
+and the notes in the constructor of `CertifiedDiscovery` carry the same meanings beside
+the code.
 
 **v0.2 vocabulary extensions** (all default-off. When off they change nothing in the run's claims,
 report dict or printed report): `le_cuts=False` mirrors every ≥ cut
@@ -337,7 +339,7 @@ outcome under the default gate both pairs are withheld.
 
 ```
 python tests/test_firewall.py     # verifier imports ⊆ stdlib+numpy, zero engine imports
-python -m pytest tests/           # 304 tests: contracts, protocol, mutations, gate basis, harvest rows, claims intervals, the gate on 0/1 outcomes, categorical refusal, certificate layer
+python -m pytest tests/           # 308 tests: contracts, protocol, mutations, gate basis, harvest rows, the shadow rule, claims intervals, the gate on 0/1 outcomes, categorical refusal, certificate layer
 python tests/selftest.py          # T1-T7 acceptance ledger (17/17)
 ```
 
@@ -347,6 +349,7 @@ python tests/selftest.py          # T1-T7 acceptance ledger (17/17)
 | `test_protocol.py` | refusal codes (R-05, coded R-07), policy canonicalization, order-free bundle hashing, any-single-field mutation breaks the certificate id, limits always present and rendered, verdict grammar closed set, sieve determinism per seed; v0.2 vocabulary: flags-off schema stability, deterministic low-side (≤) claim recovery with the extended dictionary |
 | `test_gate_basis.py` | the S2 gate tests a basis of the forward core: a member that is constant on S2, or an exact combination of the intercept and other members there, is dropped untested and reported, the tested family is what BH, the certificate and the selective intervals count, and a core of full column rank is passed through unchanged |
 | `test_harvest_rows.py` | the harvest is taken from an engine fitted on S1 only: with the S2 outcomes replaced, the dictionary, the union, the forward core and the tested family do not move. Under `harvest_rows='train'` the harvested cuts do, and the report says so. The engine and its benchmark row do not depend on the setting |
+| `test_conj_shadow_default.py` | the shadow rule: `conj_shadow` is 0.5 by default, and at the default no conjunction of the dictionary covers half or more of either of its parts on the S1 rows. On data whose planted conjunction covers 0.7 of one of its parts the default leaves the conjunction out and certifies the part. `conj_shadow=0.9` builds it on the same data and certifies it by name |
 | `test_selective_claims.py` | the claims table carries the selective pair at alpha_sel = khat·q/m beside the marginal pair, wider or narrower as the level dictates. The printed report quotes it, a run that certifies nothing has no level, and `certify` reads the same columns |
 | `test_gate_binary_outcome.py` | the gate's p-value on a 0/1 outcome: `gate='auto'` picks the score form on 0/1 and the OLS gate otherwise, `gate='ols'` is the classical pass, the score p-value sits between 0.9 and 1.6 times the exact one on rare counts in small cells, a rare outcome with nothing in it holds the level where the classical gate does not, the intervals are withheld with a stated reason, and the variance check fires when the noise differs by cell and changes no p-value |
 | `test_categorical_refusal.py` | a model fitted on a native categorical feature is refused at load with code R-10, from a file or from a booster. The same data with one-hot columns loads and transports |

@@ -71,13 +71,25 @@ from plotly.subplots import make_subplots
 class CertifiedDiscovery:
     """One object = one run of the instrument plus its baselines and diagnostics on a dataset."""
 
-    def __init__(self, fdr_q=0.10, rounds=4, damping=0.5, entry_t=2.0, entry_cap=300, core_cap=120, core_tmin=1.0, union_ridge=1.0, guard_v=1e-3, n_cuts=8, forced_cuts=None, cart_cuts=True, cart_depth=3, cart_leaf_frac=0.015, max_onehot=12, n_harvest=40, interactions=True, n_parents=12, n_children=30, conj_shadow=0.9, prune_support=0.005, prune_dup_r=0.98, halo='auto', halo_u=2.0, halo_dof_frac=0.02, refit_scope='train', test_frac=0.25, s2_frac=0.5, stability_reps=0, family_r=0.6, invariant_freq=0.9, xgb_params=None, seed=0, verbose=True, le_cuts=False, band_conj=False, n_path_harvest=0, path_depth=3, path_per_set=3, core_dedup_r=None, *, cert_basis_tol=1e-6, harvest_rows='s1', gate='auto'):
+    def __init__(self, fdr_q=0.10, rounds=4, damping=0.5, entry_t=2.0, entry_cap=300, core_cap=120, core_tmin=1.0, union_ridge=1.0, guard_v=1e-3, n_cuts=8, forced_cuts=None, cart_cuts=True, cart_depth=3, cart_leaf_frac=0.015, max_onehot=12, n_harvest=40, interactions=True, n_parents=12, n_children=30, conj_shadow=0.5, prune_support=0.005, prune_dup_r=0.98, halo='auto', halo_u=2.0, halo_dof_frac=0.02, refit_scope='train', test_frac=0.25, s2_frac=0.5, stability_reps=0, family_r=0.6, invariant_freq=0.9, xgb_params=None, seed=0, verbose=True, le_cuts=False, band_conj=False, n_path_harvest=0, path_depth=3, path_per_set=3, core_dedup_r=None, *, cert_basis_tol=1e-6, harvest_rows='s1', gate='auto'):
         self.fdr_q, self.rounds, self.damping = fdr_q, rounds, damping
         self.entry_t, self.entry_cap, self.core_cap, self.core_tmin = entry_t, entry_cap, core_cap, core_tmin
         self.union_ridge, self.guard_v = union_ridge, guard_v
         self.n_cuts, self.cart_cuts, self.cart_depth, self.cart_leaf_frac = n_cuts, cart_cuts, cart_depth, cart_leaf_frac
         self.forced_cuts = forced_cuts or {}
         self.max_onehot, self.n_harvest, self.interactions = max_onehot, n_harvest, interactions
+        # conjunctions (interactions=True):
+        #   conj_shadow    a conjunction of two atoms is built only when its share of the S1 rows
+        #                  is under conj_shadow times the share of its smaller part. At the
+        #                  default 0.5 no conjunction covers half or more of either of its
+        #                  parts. A conjunction that covers most of an atom is nearly that atom:
+        #                  tested side by side the two split the evidence and neither may pass.
+        #                  The cost: a real conjunction that covers half or more of one of its
+        #                  parts is not built, and the run then certifies the part, which is
+        #                  true on average and names the wrong shape. Two atoms on independent
+        #                  columns are paired only when both hold on fewer than half of the
+        #                  rows. The rule reads the columns on S1, never the outcome. 0.9
+        #                  restores the conjunctions of 0.14.0 and earlier.
         self.n_parents, self.n_children, self.conj_shadow = n_parents, n_children, conj_shadow
         self.prune_support, self.prune_dup_r = prune_support, prune_dup_r
         self.halo, self.halo_u, self.halo_dof_frac = halo, halo_u, halo_dof_frac
