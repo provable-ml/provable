@@ -31,23 +31,25 @@ Output:
 
 ```text
 -- default vocabulary: k = 4 --
-        atom src    effect     ci_lo     ci_hi         t            p
- b>=0.437474 cut  0.352556  0.251401  0.453711  6.836735 1.185166e-11
-  b>=0.16873 cut  0.383369  0.257087  0.509651  5.954992 3.250159e-09
-b>=-0.128257 cut -0.440740 -0.594225 -0.287255 -5.632784 2.122537e-08
-b>=-0.429925 cut -0.299035 -0.440156 -0.157914 -4.156597 3.417140e-05
+        atom src    effect     ci_lo     ci_hi          t            p
+  b>=0.16873 cut  0.441588  0.365578  0.517598  11.396030 6.823487e-29
+b>=-0.128257 cut -0.427672 -0.505616 -0.349728 -10.762987 4.657011e-26
+b>=-0.429925 cut -0.366749 -0.441809 -0.291689  -9.584423 3.790734e-21
+ b>=0.437474 cut  0.326530  0.252575  0.400484   8.660871 1.208631e-17
 
 -- extended vocabulary (le_cuts, band_conj, core_dedup_r=0.95): k = 2 --
                         atom  src    effect     ci_lo     ci_hi          t            p
- (b>=-0.128257)&(b<=0.16873) conj -0.435172 -0.502031 -0.368312 -12.767430 1.750926e-35
-(b>=-0.429925)&(b<=0.437474) conj -0.337941 -0.392565 -0.283317 -12.135678 2.259003e-32
+ (b>=-0.429925)&(b<=0.16873) conj -0.339429 -0.402942 -0.275916 -10.483131 7.547007e-25
+(b>=-0.128257)&(b<=0.437474) conj -0.325293 -0.386441 -0.264145 -10.435166 1.208951e-24
 ```
 
 ## Reading it
 
 **Default:** four true claims that spell one fact as a staircase: step down at −0.128, back up at +0.169, plus the shoulders at −0.43 and +0.44. Every claim is correct; each is a *difference boundary* of the band, and reconstructing "the middle quintile is penalized" from them is left to the reader. The claims are certified; the *statement you cared about* isn't in the ledger's language.
 
-**Extended:** `band_conj=True` makes same-column `(b>=a)&(b<=b)` cells first-class atoms, and the ledger now says it directly: the inner band `(b>=-0.128)&(b<=0.169)`, the planted quintile at the planted boundaries, at **−0.435**, with a wider concentric band at −0.338. Two claims, readable as the world's own description. (The two bands are nested, so the S2 pass splits the −0.8 between them: −0.435 + (−0.338) ≈ −0.77 on the inner cell. Partial effects of overlapping cells add; the decomposition is honest, not a discrepancy.)
+**Extended:** `band_conj=True` makes same-column `(b>=a)&(b<=b)` cells first-class atoms, and the ledger now speaks in bands: `(b>=-0.430)&(b<=0.169)` at **−0.339** and `(b>=-0.128)&(b<=0.437)` at **−0.325**. Neither is the planted quintile by itself. They overlap on `(b>=-0.128)&(b<=0.169)`, a cell that lies inside the planted quintile (about −0.25 to +0.25), and the fact is where they overlap. Two claims, read together. (The S2 pass shares the −0.8 between the two bands: −0.339 + (−0.325) ≈ −0.66 on the cell they share. Partial effects of overlapping cells add; the decomposition is honest, not a discrepancy.)
+
+The wider concentric band `(b>=-0.430)&(b<=0.437)` is not in this dictionary. It covers a little over half of each of its parts, and the default builds a conjunction only when it covers less than half ([the shadow rule (`conj_shadow`)](../manual/sieve.md#conjunctions-and-the-shadow-rule)). `conj_shadow=0.9` restores the conjunctions of 0.14.0 and earlier.
 
 Two mechanics worth knowing before you flip flags on your own data:
 

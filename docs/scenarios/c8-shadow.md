@@ -26,11 +26,11 @@ print(sh)
 
 ```text
 -- Shadow (unit panel; estimand E2-realized; free of acquisition, nothing issued or charged) --
-rows m = 2498; m_eff = 2498.0 (DEFF 0.862, day-cluster kernel; plug-in, Thm 8.5(iii)); clock step 0 days 01:00:00
+rows m = 2498; m_eff = 2498.0 (DEFF 0.861, day-cluster kernel; plug-in, Thm 8.5(iii)); clock step 0 days 01:00:00
 era 2026-07-28 10:00:00+00:00 .. 2026-11-09 11:00:00+00:00  [Ass 5.2: an estimation warranty, never an identification clause]
-fit manifest consumed: x_sha=86e8dfe5d2e945a1, y_sha=461b5673eb2e7e35, dictionary_sha=9d881d9fb0c3ab48, config_sha=1e43e0092612370e, seed=0
-mean shift = -0.00190222 [exact on the slice; ranked rules are immune to it, any p > 0.5 rule is not]
-shadow second moment ||e||^2_n = 0.0879871 [est of the answerable aggregate Var(u) = Mhat + Mbar, Thm 2.4(iii)]
+fit manifest consumed: x_sha=86e8dfe5d2e945a1, y_sha=461b5673eb2e7e35, dictionary_sha=d5a2cebf587de086, config_sha=1e43e0092612370e, seed=0
+mean shift = -0.00284906 [exact on the slice; ranked rules are immune to it, any p > 0.5 rule is not]
+shadow second moment ||e||^2_n = 0.0877136 [est of the answerable aggregate Var(u) = Mhat + Mbar, Thm 2.4(iii)]
 ```
 
 Reading it, top to bottom:

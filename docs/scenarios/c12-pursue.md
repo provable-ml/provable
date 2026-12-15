@@ -33,25 +33,25 @@ print(pu)
 
 ```text
 -- Pursuit (acquire half; forward stagewise, priced; split interleaved-day; bands one-sided at 0.05) --
-requirement gamma = 0.3000 of ||e||^2_n [DECLARED]; derivation: the study's declared floor, as a share of the residual mass; archive-built share lam_arch^2 = 0.0075 from findings
+requirement gamma = 0.3000 of ||e||^2_n [DECLARED]; derivation: the study's declared floor, as a share of the residual mass; archive-built share lam_arch^2 = 0.0073 from findings
 +---------+---------------------------------------------------------------------------------------+------------+---------+------------------+------------------+-----------------------+-------------------+------------------+------------------+
 |   round | verdict                                                                               | acquired   |   price |   drop (confirm) |   drop lower end |   drop (full, descr.) |   residual before |   residual after |   remaining req. |
 |---------+---------------------------------------------------------------------------------------+------------+---------+------------------+------------------+-----------------------+-------------------+------------------+------------------|
-|       0 | acquire (walled band: above the archive-built share, below the residual mass; Prop 2) | vendor_c   |    0.01 |           0.1663 |           0.1121 |                0.1703 |            0.9999 |           0.8297 |           0.1337 |
-|       1 | acquire (walled band: above the archive-built share, below the residual mass; Prop 2) | vendor_a   |    0.05 |           0.331  |           0.2651 |                0.3168 |            0.8297 |           0.5129 |           0      |
-|       2 | met                                                                                   |            |         |                  |                  |                       |            0.5129 |                  |           0      |
+|       0 | acquire (walled band: above the archive-built share, below the residual mass; Prop 2) | vendor_c   |    0.01 |           0.1645 |           0.1104 |                0.1698 |            0.9999 |           0.83   |           0.1355 |
+|       1 | acquire (walled band: above the archive-built share, below the residual mass; Prop 2) | vendor_a   |    0.05 |           0.3308 |           0.2654 |                0.3177 |            0.83   |           0.5124 |           0      |
+|       2 | met                                                                                   |            |         |                  |                  |                       |            0.5124 |                  |           0      |
 +---------+---------------------------------------------------------------------------------------+------------+---------+------------------+------------------+-----------------------+-------------------+------------------+------------------+
 +---------+-------------+------------------+-------------+---------+------------------+--------------------------------------------------+
 |   round | candidate   |   drop (confirm) |   lower end |   price | drop per price   | status                                           |
 |---------+-------------+------------------+-------------+---------+------------------+--------------------------------------------------|
-|       0 | vendor_a    |           0.4428 |      0.3455 |    0.05 | 8.86             | clears its price                                 |
-|       0 | vendor_b    |          -0.0007 |     -0.0034 |    0    | free             | does not clear its price at the band's lower end |
-|       0 | vendor_c    |           0.1663 |      0.1121 |    0.01 | 16.6             | clears its price                                 |
-|       1 | vendor_a    |           0.331  |      0.2651 |    0.05 | 6.62             | clears its price                                 |
-|       1 | vendor_b    |           0.0005 |     -0.001  |    0    | free             | does not clear its price at the band's lower end |
+|       0 | vendor_a    |           0.4415 |      0.3449 |    0.05 | 8.83             | clears its price                                 |
+|       0 | vendor_b    |          -0.0007 |     -0.0033 |    0    | free             | does not clear its price at the band's lower end |
+|       0 | vendor_c    |           0.1645 |      0.1104 |    0.01 | 16.5             | clears its price                                 |
+|       1 | vendor_a    |           0.3308 |      0.2654 |    0.05 | 6.62             | clears its price                                 |
+|       1 | vendor_b    |           0.0004 |     -0.0009 |    0    | free             | does not clear its price at the band's lower end |
 +---------+-------------+------------------+-------------+---------+------------------+--------------------------------------------------+
 outcome: met: the requirement is covered by the confirmed drops of the acquisitions
-sum of confirmed drops = 0.4973 of ||e||^2_n at total price 0.0600; full-slice descriptive total = 0.4871, which telescopes exactly and does not depend on the order [theorem]; remaining residual share 0.5129
+sum of confirmed drops = 0.4953 of ||e||^2_n at total price 0.0600; full-slice descriptive total = 0.4875, which telescopes exactly and does not depend on the order [theorem]; remaining residual share 0.5124
 the theorem bound on the sum of increments, M_ext of the starting archive, is walled (Thm 2.11) and does not print; the printable envelope is the residual share above
 [design: greedy selection by confirmed drop per unit price; each increment depends on the order, the full-slice total does not (the L2 chain rule); a different order can reach the requirement at a different price]
 [honesty: coefficients fitted on the screen slice, drops confirmed on the disjoint confirm slice with a clustered plug-in band; the full-slice drop prints descriptive only]

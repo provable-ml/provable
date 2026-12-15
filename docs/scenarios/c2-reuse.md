@@ -47,7 +47,7 @@ print(f"                      tags {flag['tags']} | shared window {flag['window'
 
 ```text
 fresh rows          : FRESH | inflation 1 | pass level 0.1
-spent rows          : REFUSED -- refused: certificate lineage meets the consuming rows. [certified carrier: 2 of 79 core memb ...
+spent rows          : REFUSED -- refused: certificate lineage meets the consuming rows. [certified carrier: 5 of 50 core memb ...
 spent rows, demote  : NOT FRESH | guarantee marked MISCALIBRATED (was FDR at 0.1) | rows shared: 4,500
 new tag, same clock : FRESH | named overlap: []
 clocked, cross-tag  : FRESH WITH DEPENDENCE FLAG | admitted: True

@@ -31,16 +31,16 @@ print("combine_batches:", led.combine_batches())
 ```
 
 ```text
-batch 1: quoted level 0.0608 -> khat 1
-batch 2: quoted level 0.0304 -> khat 2
-batch 3: quoted level 0.1182 -> khat 3
+batch 1: quoted level 0.0608 -> khat 2
+batch 2: quoted level 0.0456 -> khat 2
+batch 3: quoted level 0.0743 -> khat 3
 
 -- ledger statement: batch_book --
 +--------------------------------------------+---------+
 | budget (target)                            |  0.1    |
-| charged (additive, active book)            |  0.2094 |
+| charged (additive, active book)            |  0.1807 |
 | reserved (registered charges open)         |  0      |
-| remaining                                  | -0.1094 |
+| remaining                                  | -0.0807 |
 | active certificates                        |  3      |
 | voided                                     |  0      |
 | unknown-lineage items (not budget-bearing) |  0      |
@@ -49,15 +49,15 @@ batch 3: quoted level 0.1182 -> khat 3
 +---------------------+---------+-------------+---------+--------------------------------------------------+
 | id                  | kind    | guarantee   |   level | claim                                            |
 |---------------------+---------+-------------+---------+--------------------------------------------------|
-| CD-E6F1FB228DFDFED6 | carrier | FDR         |  0.0608 | certified carrier: 1 of 35 core members at FDR q |
-| CD-40DB03735FF7C689 | carrier | FDR         |  0.0304 | certified carrier: 2 of 44 core members at FDR q |
-| CD-B0258E788E2EE1F5 | carrier | FDR         |  0.1182 | certified carrier: 3 of 38 core members at FDR q |
+| CD-3B016A97B7A2B276 | carrier | FDR         |  0.0608 | certified carrier: 2 of 18 core members at FDR q |
+| CD-83E47C34046A2835 | carrier | FDR         |  0.0456 | certified carrier: 2 of 27 core members at FDR q |
+| CD-CDB34511948E1655 | carrier | FDR         |  0.0743 | certified carrier: 3 of 29 core members at FDR q |
 +---------------------+---------+-------------+---------+--------------------------------------------------+
 
-combine_batches: {'target': 0.1, 'batches': [{'n': 35, 'level_used': 0.060792710185402665, 'level_prescribed': 0.060792710185402665, 'R': 1, 'R_plus': 2}, {'n': 44, 'level_used': 0.030396355092701333, 'level_prescribed': 0.01554359067240409, 'R': 2, 'R_plus': 3}, {'n': 38, 'level_used': 0.1182080475827274, 'level_prescribed': 0.031885065466393574, 'R': 3, 'R_plus': 4}], 'fdp_hat': 0.09794381085425985, 'conforms': False, 'guarantee': 'levels deviate from the batch step-up schedule; governing bound is additive: union FDP <= 0.2094 (M2 Prop 6.1)', 'additive_level': 0.2093971128608314}
+combine_batches: {'target': 0.1, 'batches': [{'n': 18, 'level_used': 0.060792710185402665, 'level_prescribed': 0.060792710185402665, 'R': 2, 'R_plus': 4}, {'n': 27, 'level_used': 0.045594532639052, 'level_prescribed': 0.016323968475709976, 'R': 2, 'R_plus': 3}, {'n': 29, 'level_used': 0.0743022013377144, 'level_prescribed': 0.01691015616651431, 'R': 3, 'R_plus': 4}], 'fdp_hat': 0.0812680327131251, 'conforms': False, 'guarantee': 'levels deviate from the batch step-up schedule; governing bound is additive: union FDP <= 0.1807 (M2 Prop 6.1)', 'additive_level': 0.18068944416216906}
 ```
 
-Read the statement first: three active certificates, charged 0.2094 against a 0.10 target, remaining negative. This book *deviated*: the demo quoted levels without declaring the coming batch's test count, so the levels used drift from the schedule's prescription. `combine_batches` is the audit: it recomputes the prescribed level per batch from the realized history, reports `conforms: False`, and states the governing bound, which falls back to the additive sum (union FDP at most 0.2094). Deviation is detected, never papered over; a conforming book (quote with the upcoming batch's test count, levels match the prescription) carries the union guarantee at target with the FDP estimate alongside. The suite's simulation locks are the conformance witness.
+Read the statement first: three active certificates, charged 0.1807 against a 0.10 target, remaining negative. This book *deviated*: the demo quoted levels without declaring the coming batch's test count, so the levels used drift from the schedule's prescription. `combine_batches` is the audit: it recomputes the prescribed level per batch from the realized history, reports `conforms: False`, and states the governing bound, which falls back to the additive sum (union FDP at most 0.1807). Deviation is detected, never papered over; a conforming book (quote with the upcoming batch's test count, levels match the prescription) carries the union guarantee at target with the FDP estimate alongside. The suite's simulation locks are the conformance witness.
 
 Two more account objects, on a clean book:
 

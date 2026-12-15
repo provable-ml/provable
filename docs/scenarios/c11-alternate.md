@@ -36,19 +36,19 @@ alt.exit_html("exit_chart.html")
 ```text
 -- Alternation (build half; free of acquisition, nothing issued or charged) --
 classes diurnal (dim 4) and own_lags (dim 4); joint span dim 8; shared span dim 0 [exact, slice geometry]
-Friedrichs cosine c = 0.3166 (angle 71.54 deg); contraction bound per half-step after the first: c^2 = 0.1002 [theorem: Kayalar and Weinert 1988; Deutsch 1995 for the complements]
+Friedrichs cosine c = 0.3165 (angle 71.55 deg); contraction bound per half-step after the first: c^2 = 0.1002 [theorem: Kayalar and Weinert 1988; Deutsch 1995 for the complements]
 +-------------+----------+-------------+--------------+---------+-------------+--------------------------+
 |   half-step | class    |   excess in |   excess out |   ratio |   bound c^2 |   explained share so far |
 |-------------+----------+-------------+--------------+---------+-------------+--------------------------|
-|           1 | diurnal  | 0.00275833  |  6.80515e-05 |  0.0247 |             |                   0.0285 |
-|           2 | own_lags | 6.80515e-05 |  6.02322e-06 |  0.0885 |      0.1002 |                   0.0292 |
-|           3 | diurnal  | 6.02322e-06 |  6.01461e-07 |  0.0999 |      0.1002 |                   0.0292 |
-|           4 | own_lags | 6.01461e-07 |  6.02593e-08 |  0.1002 |      0.1002 |                   0.0292 |
-|           5 | diurnal  | 6.02593e-08 |  6.03921e-09 |  0.1002 |      0.1002 |                   0.0292 |
-|           6 | own_lags | 6.03921e-09 |  6.0527e-10  |  0.1002 |      0.1002 |                   0.0292 |
+|           1 | diurnal  | 0.00273244  |  9.20034e-05 |  0.0337 |             |                   0.0283 |
+|           2 | own_lags | 9.20034e-05 |  7.5255e-06  |  0.0818 |      0.1002 |                   0.0292 |
+|           3 | diurnal  | 7.5255e-06  |  7.48916e-07 |  0.0995 |      0.1002 |                   0.0293 |
+|           4 | own_lags | 7.48916e-07 |  7.49718e-08 |  0.1001 |      0.1002 |                   0.0293 |
+|           5 | diurnal  | 7.49718e-08 |  7.50948e-09 |  0.1002 |      0.1002 |                   0.0293 |
+|           6 | own_lags | 7.50948e-09 |  7.52221e-10 |  0.1002 |      0.1002 |                   0.0293 |
 +-------------+----------+-------------+--------------+---------+-------------+--------------------------+
 excess = ||r_j - r_inf||^2_n with r_inf the joint projection's residual [exact]; explained share = fitted drop / ||e||^2_n [est of the population share]
-shares of ||e||^2_n: diurnal alone 0.0285, own_lags alone 0.0008, joint 0.0292 (the fixed point); remainder 0.9708
+shares of ||e||^2_n: diurnal alone 0.0283, own_lags alone 0.0008, joint 0.0293 (the fixed point); remainder 0.9707
 converged in 3 rounds (6 half-steps) to excess <= 1e-06 x initial; the ratio bound held at every half-step after the first [asserted on this run]
 [no shared span: the split of the fitted value between the two classes is identified]
 [alternation is a build algorithm inside the archive: its fixed point is the joint projection, at most the archive ceiling; nothing here moves the wall]
