@@ -147,6 +147,9 @@ MODEL VERIFICATION
   0.15.0  the shadow rule's default is 0.5 (conj_shadow): no conjunction
           covers half or more of either of its parts. 0.9 restores the
           conjunctions of 0.14.0 and earlier
+  0.16.0  an opt-in gate with a noise scale per atom (gate='atom_scale') for
+          an outcome that is not 0/1 whose noise differs from row to row.
+          Intervals withheld there. 'auto' and every default unchanged
 ==============================================================================
 ```
 
