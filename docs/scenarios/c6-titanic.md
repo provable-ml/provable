@@ -35,7 +35,7 @@ print(rep.render())
 | config_sha     | 1e43e0092612370e |
 | instrument_sha | 24c914d9984b3ca1 |
 | seed           | 0                |
-| provable       | 0.15.0           |
+| provable       | 0.16.0           |
 +----------------+------------------+
 +-----+-----+--------+----------+--------+-----+
 |   n |   P |   core |   k cert |   khat |   q |
@@ -62,7 +62,7 @@ intervals withheld: on a 0/1 outcome the gate computes each p-value under the at
 |-----------------+------------------+--------------+-------------+--------------------------------------|
 |          123.46 |               34 |        16.03 |      107.43 | est: Storey null count at lambda=0.5 |
 +-----------------+------------------+--------------+-------------+--------------------------------------+
-ledger: 1 carrier certificate appended to titanic_book (CD-5794E1C90F107F3D)
+ledger: 1 carrier certificate appended to titanic_book (CD-831F5199C31DC6CB)
 book after this run: charged 0.1000 of budget 0.1000, remaining 0.0000
 ```
 
@@ -76,7 +76,7 @@ print(g.render())
 ```
 
 ```text
--- grade: CD-5794E1C90F107F3D --
+-- grade: CD-831F5199C31DC6CB --
 admission: FRESH; graded level 0.05 over k=1 cells; one-sided bar 0.05 per cell (bar = level/k)
 +---------------+-------------+-----------+-------------+--------------+---------+---------+-------------+-------------+-----------+
 | atom          |   direction |   n_fired |   fire_rate |   mean_fired |      se |   agree |   p_confirm |   p_reverse | verdict   |

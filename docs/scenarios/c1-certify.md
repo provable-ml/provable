@@ -16,7 +16,7 @@ rep = pv.certify(X, y, q=0.10, ledger="demo_book", dataset_tag="demo", seed=0)
 print(rep.render())
 ```
 
-Output (provable 0.15.0, xgboost 3.4.0, seed 0; the structure is what to read, the exact decimals depend on your xgboost build):
+Output (provable 0.16.0, xgboost 3.4.0, seed 0; the structure is what to read, the exact decimals depend on your xgboost build):
 
 ```text
 -- certify: standard report --
@@ -29,7 +29,7 @@ Output (provable 0.15.0, xgboost 3.4.0, seed 0; the structure is what to read, t
 | config_sha     | 1e43e0092612370e |
 | instrument_sha | 24c914d9984b3ca1 |
 | seed           | 0                |
-| provable       | 0.15.0           |
+| provable       | 0.16.0           |
 +----------------+------------------+
 +------+-----+--------+----------+--------+-----+
 |    n |   P |   core |   k cert |   khat |   q |
@@ -63,7 +63,7 @@ engine vs certified core (test R2): engine 0.1405 vs core 0.1702; lead -0.02966
 |-----------------+------------------+--------------+-------------+--------------------------------------|
 |           85.26 |              166 |        79.18 |        6.09 | est: Storey null count at lambda=0.5 |
 +-----------------+------------------+--------------+-------------+--------------------------------------+
-ledger: 1 carrier certificate appended to demo_book (CD-164BE2D1BC4638D4)
+ledger: 1 carrier certificate appended to demo_book (CD-2E257F01CE5D6A58)
 book after this run: charged 0.1000 of budget 0.1000, remaining 0.0000
 ```
 
