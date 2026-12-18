@@ -65,6 +65,11 @@ def certificate_from_run(cd, dataset_tag: str = "panel", clock=None, consumed: I
               "effects": [float(eff[p]) for p in cert_pos],
               "directions": [int(np.sign(eff[p])) or 1 for p in cert_pos],
               "atoms_spec": [cd.atom_spec_[cd.core_[p]] for p in cert_pos]}
+    if getattr(cd, "gate_", None) == "atom_scale":
+        # the record of a run gated with a noise scale per atom says so, and carries the degrees
+        # of freedom of each p-value's t reference (None where the atom could not be read)
+        family["gate"] = "atom_scale"
+        family["dof"] = [(float(x) if np.isfinite(x) else None) for x in cd.gate_dof_]
     g = Guarantee(kind=GuaranteeKind.FDR, level=q, family=family)
     ell_test = Lineage.of(_slice_for(cd, cd.idx_s2, dataset_tag, clock))
     prop_rows = np.asarray(cd.idx_s1, int)

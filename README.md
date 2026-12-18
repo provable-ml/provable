@@ -17,7 +17,7 @@ each answer priced in bits by the holdout's own log, so a certificate taken afte
 still holds at its stated level. A watch follows deployed rows against a certified level,
 and a route screens a choice on the training rows before it reaches the holdout.
 
-- **Tests that ship with the code:** 308 pytest tests, among them the 173 locks of the certificate layer, the 17-item acceptance ledger (`tests/selftest.py`, T1-T7), and a verifier mutation battery.
+- **Tests that ship with the code:** 333 pytest tests, among them the 173 locks of the certificate layer, the 17-item acceptance ledger (`tests/selftest.py`, T1-T7), and a verifier mutation battery.
 - **Independent verification:** every audit and enforce certificate is re-checked by `provable-verify` - numpy + stdlib only, zero shared code with the engine, machine-enforced in CI. A holdout's certificates are recomputed from its book by `audit`.
 - **Reproducibility:** the archived version 0.9.0 of this package (DOI 10.5281/zenodo.21819947) reproduces every number in the papers.
 - **Version 0.12**, the first release on PyPI since 0.9.0 (0.10 and 0.11 were development milestones). The 0.9.0 verification surface is frozen inside it; it adds the certificate layer (Scenarios C1-C23 in the documentation). It becomes **1.0.0 when the evidence-bundle schema and the public API freeze** (see Road to 1.0.0).
@@ -339,7 +339,7 @@ outcome under the default gate both pairs are withheld.
 
 ```
 python tests/test_firewall.py     # verifier imports ⊆ stdlib+numpy, zero engine imports
-python -m pytest tests/           # 308 tests: contracts, protocol, mutations, gate basis, harvest rows, the shadow rule, claims intervals, the gate on 0/1 outcomes, categorical refusal, certificate layer
+python -m pytest tests/           # 333 tests: contracts, protocol, mutations, gate basis, harvest rows, the shadow rule, claims intervals, the gate on 0/1 outcomes, the gate with a noise scale per atom, categorical refusal, certificate layer
 python tests/selftest.py          # T1-T7 acceptance ledger (17/17)
 ```
 
@@ -352,6 +352,7 @@ python tests/selftest.py          # T1-T7 acceptance ledger (17/17)
 | `test_conj_shadow_default.py` | the shadow rule: `conj_shadow` is 0.5 by default, and at the default no conjunction of the dictionary covers half or more of either of its parts on the S1 rows. On data whose planted conjunction covers 0.7 of one of its parts the default leaves the conjunction out and certifies the part. `conj_shadow=0.9` builds it on the same data and certifies it by name |
 | `test_selective_claims.py` | the claims table carries the selective pair at alpha_sel = khat·q/m beside the marginal pair, wider or narrower as the level dictates. The printed report quotes it, a run that certifies nothing has no level, and `certify` reads the same columns |
 | `test_gate_binary_outcome.py` | the gate's p-value on a 0/1 outcome: `gate='auto'` picks the score form on 0/1 and the OLS gate otherwise, `gate='ols'` is the classical pass, the score p-value sits between 0.9 and 1.6 times the exact one on rare counts in small cells, a rare outcome with nothing in it holds the level where the classical gate does not, the intervals are withheld with a stated reason, and the variance check fires when the noise differs by cell and changes no p-value |
+| `test_gate_atom_scale.py` | the gate with a noise scale per atom: `gate='atom_scale'` is opt-in and `'auto'` still runs the OLS gate, the p-values and degrees of freedom equal a direct computation of their definition, with a fifth of the rows at three times the noise and nothing to find the OLS gate certifies in half of the draws and this gate in under a tenth, an atom in quiet rows reads higher and one in noisy rows lower, on a skewed outcome its small p-values are more frequent than the OLS gate's (a stated limit), the intervals are withheld with a stated reason, the certificate records the gate and the degrees of freedom, the variance warning of the OLS gate names it |
 | `test_categorical_refusal.py` | a model fitted on a native categorical feature is refused at load with code R-10, from a file or from a booster. The same data with one-hot columns loads and transports |
 | `test_verifier_mutations.py` | each of the verifier's seven checks individually killed by a targeted tamper, incl. a resurrected-interaction attack with an attacker-re-hashed bundle |
 | `selftest.py` | end-to-end: external artifact → audit → enforce → stock reload → independent verify → mutation → discover → refusal |

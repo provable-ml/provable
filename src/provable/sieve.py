@@ -58,8 +58,8 @@ import time
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
-from scipy.stats import norm, chi2
-from scipy.special import gammaln
+from scipy.stats import norm, chi2, t as student_t
+from scipy.special import gammaln, digamma, polygamma
 from sklearn.metrics import roc_auc_score
 from sklearn.tree import DecisionTreeRegressor
 from tabulate import tabulate
@@ -175,7 +175,17 @@ class CertifiedDiscovery:
         #                  carries one check of its assumption (variance_warning_): a
         #                  studentized Breusch-Pagan test of the squared S2 residuals on the
         #                  tested atoms. It warns at p <= 0.01 and changes no p-value.
-        if gate not in ('auto', 'ols', 'score'): raise ValueError("gate must be 'auto', 'ols' or 'score'")
+        #                  'atom_scale' (never chosen by 'auto') for an outcome that is not
+        #                          0/1 and whose noise differs from row to row. Same
+        #                          estimate, and each atom's statistic is read against its
+        #                          own noise scale: the squared S2 residuals on the rows the
+        #                          atom leans on, pooled with a variance model fitted on S1
+        #                          only, t reference on the atom's own degrees of freedom
+        #                          (_atom_scale_pvalues, gate_dof_). The intervals are
+        #                          withheld as with 'score'. It refuses a 0/1 outcome. On a
+        #                          skewed outcome its small p-values are more frequent than
+        #                          those of 'ols'.
+        if gate not in ('auto', 'ols', 'score', 'atom_scale'): raise ValueError("gate must be 'auto', 'ols', 'score' or 'atom_scale'")
         self.gate = gate
 
     # ------------------------------------------------------------------ statics
@@ -247,6 +257,83 @@ class CertifiedDiscovery:
         return dict(test='studentized Breusch-Pagan', stat=stat, df=int(m), p=p, level=float(level), fired=bool(p <= level), atoms=[names[i] for i in o], direction=[('larger' if ta[i] > 0 else 'smaller') for i in o])
 
     @staticmethod
+    def _frame(D):
+        """What the atom_scale gate reads off one design (rows x columns, intercept first): an
+        orthonormal basis Q of its column space, the pseudo-inverse P (columns x rows, so the
+        coefficients are P y), the leverages h, 1 / (1 - h) with zero on the rows the fit
+        passes through (leverage within 1e-6 of 1: no residual to read there), and those rows."""
+        U, s, Vt = np.linalg.svd(np.asarray(D, np.float64), full_matrices=False); keep = s > s[0] * 1e-10; Q = U[:, keep]
+        h = np.einsum('ij,ij->i', Q, Q); dead = (1 - h) < 1e-6
+        return Q, (Vt[keep].T / s[keep]) @ Q.T, h, np.where(dead, 0.0, 1.0 / np.where(dead, 1.0, 1 - h)), dead
+
+    @staticmethod
+    def _sat_dof(Q, h, W):
+        """Degrees of freedom of the quadratic forms e'W_j e in the residuals e = M y of a fit
+        with projection QQ' (M = I - QQ', leverages h), one per row w_j of W (W_j = diag(w_j)),
+        worked out as if the noise were equal on every row: tr(M W_j M)^2 / tr(M W_j M M W_j M),
+        the Satterthwaite match of a scaled chi-square. tr(M W M) = sum_i w_i (1 - h_i).
+        tr(M W M M W M) = sum_il w_i w_l M_il^2, computed as sum_i w_i^2 (1 - 2 h_i) + ||Q'WQ||_F^2
+        on the rows with leverage at most 0.9 and term by term on the few rows above it, where
+        that shortcut loses its digits. nan where a trace is not positive."""
+        out = np.full(len(W), np.nan); hi = np.where(h > 0.9)[0]; lo = h <= 0.9; Ql, hl = Q[lo], h[lo]
+        if len(hi): Mh = -(Q[hi] @ Q.T); Mh[np.arange(len(hi)), hi] += 1.0; Mh2 = Mh * Mh; Mhl, Mhh = Mh2[:, lo], Mh2[:, hi]
+        for j, w in enumerate(W):
+            wl = w[lo]; T = Ql.T @ (Ql * wl[:, None]); tr1 = float(w @ (1 - h)); tr2 = float((wl * wl) @ (1 - 2 * hl) + (T * T).sum())
+            if len(hi): wh = w[hi]; tr2 += float(2 * (wh @ (Mhl @ wl)) + wh @ (Mhh @ wh))
+            if tr1 > 0 and tr2 > 0: out[j] = tr1 * tr1 / tr2
+        return out
+
+    @staticmethod
+    def _trigamma_inv(x):
+        """Solve trigamma(y) = x for y > 0 by Newton steps on 1 / trigamma."""
+        x = np.asarray(x, np.float64); y = 0.5 + 1.0 / x
+        for _ in range(100):
+            tri = polygamma(1, y); dif = tri * (1 - tri / x) / polygamma(2, y); y = y + dif
+            if np.max(np.abs(dif / y)) < 1e-13: break
+        return y
+
+    @staticmethod
+    def _atom_scale_pvalues(y2, D2, y1, D1, detail=False):
+        """The gate's p-values with a noise scale per atom, one per column of D2 after the
+        intercept, for an outcome that is not 0/1. D2 holds the tested atoms on the S2 rows and
+        D1 the same columns on the S1 rows. The estimate is the coefficient b_j = a_j'y of the
+        one S2 pass, a_j the j-th row of the pseudo-inverse of D2. Its variance is read twice.
+          own    vC_j = sum_i a_ji^2 e_i^2 / (1 - h_i): the squared S2 residuals on the rows the
+                 atom leans on (the HC2 form), with K_j degrees of freedom (_sat_dof, the
+                 Bell-McCaffrey correction as in Imbens and Kolesar 2016).
+          model  a variance model fitted on S1 only. u_i = e1_i^2 / (1 - h1_i) from the same
+                 regression on the S1 rows is regressed on the same columns. Its fitted value on
+                 the S2 rows, floored at a quarter of the mean of u and scaled so that its mean
+                 is the residual mean square of the S2 pass, gives s_i^2, and
+                 vD_j = sum_i a_ji^2 s_i^2, with K'_j degrees of freedom (the same formula on the
+                 S1 fit, for the weights that vD_j puts on the squared S1 residuals).
+        The two are pooled as in the moderated t of Smyth (2004), the model in the place of the
+        prior: v_j = (d_j vD_j + K_j vC_j) / (d_j + K_j), reference t on d_j + K_j. The model
+        counts for d_j <= K'_j degrees of freedom, trigamma(d_j / 2) = trigamma(K'_j / 2) + tau2,
+        where tau2 >= 0 is the disagreement between the two readings over the tested atoms beyond
+        what their sampling noise explains: the mean of g_j^2 - trigamma(K_j / 2) -
+        trigamma(K'_j / 2), g_j = ln(vC_j / vD_j) centred for the bias of a log chi-square.
+        d_j = 0, the own reading alone, when fewer than five atoms are tested or K'_j is not
+        usable. An atom with more than 1% of its weight sum_i a_ji^2 on rows the fit passes
+        through, or with no positive variance or degrees of freedom to read, gets p = 1.
+        With detail=True also returns dof (d + K), K, d and tau2."""
+        C = CertifiedDiscovery; n2, k = D2.shape; Q2, P2, h2, r2, dead2 = C._frame(D2); b = P2 @ y2; e = y2 - D2 @ b; A2 = P2[1:] ** 2; bj = np.abs(b[1:])
+        unt = (A2[:, dead2].sum(1) / A2.sum(1) > 0.01) if dead2.any() else np.zeros(k - 1, bool)
+        vC = A2 @ (e * e * r2); K = C._sat_dof(Q2, h2, A2 * r2)
+        Q1, P1, h1, r1, dead1 = C._frame(D1); e1 = y1 - Q1 @ (Q1.T @ y1); u = e1 * e1 * r1
+        if dead1.any(): u[dead1] = u[~dead1].mean()
+        s2 = np.maximum(D2 @ (P1 @ u), 0.25 * u.mean()); s2 = s2 * (float(e @ e) / (n2 - k)) / s2.mean(); vD = A2 @ s2
+        Kp = C._sat_dof(Q1, h1, ((A2 @ D2) @ P1) * r1); Kp[unt] = np.nan
+        ok = np.isfinite(Kp) & (Kp > 0) & np.isfinite(K) & (K > 0) & (vC > 0) & (vD > 0); d = np.zeros(k - 1); tau2 = 0.0
+        if k - 1 >= 5 and ok.any():
+            g = np.log(vC[ok] / vD[ok]) - (digamma(K[ok] / 2) - np.log(K[ok] / 2)) + (digamma(Kp[ok] / 2) - np.log(Kp[ok] / 2))
+            tau2 = max(0.0, float(np.mean(g * g - polygamma(1, K[ok] / 2) - polygamma(1, Kp[ok] / 2))))
+            d[ok] = 2 * C._trigamma_inv(polygamma(1, Kp[ok] / 2) + tau2)
+        dof = d + K; v = (d * vD + K * vC) / np.where(dof > 0, dof, 1.0); good = (~unt) & np.isfinite(dof) & (dof > 0) & np.isfinite(v) & (v > 0)
+        p = np.ones(k - 1); p[good] = 2 * student_t.sf(bj[good] / np.sqrt(v[good]), dof[good]); dof = np.where(good, dof, np.nan)
+        return (p, dict(dof=dof, K=K, d=d, tau2=tau2)) if detail else p
+
+    @staticmethod
     def _omega(a):
         a = np.asarray(a, float)
         return norm.sf(a) + a * norm.pdf(a)
@@ -277,20 +364,25 @@ class CertifiedDiscovery:
         self.idx_s2 = tr[:self.n2_]; self.idx_s1 = tr[self.n2_:]; self.idx_train = tr
         self.binary_ = set(np.unique(self.y)) <= {0.0, 1.0}
         if self.gate == 'score' and not self.binary_: raise ValueError("gate='score' is for an outcome whose values are all 0 or 1")
-        self.gate_ = 'score' if (self.gate == 'score' or (self.gate == 'auto' and self.binary_)) else 'ols'
+        if self.gate == 'atom_scale' and self.binary_: raise ValueError("gate='atom_scale' is for an outcome that is not 0/1. An outcome whose values are all 0 or 1 has its own gate, 'score'")
+        self.gate_ = 'score' if (self.gate == 'score' or (self.gate == 'auto' and self.binary_)) else ('atom_scale' if self.gate == 'atom_scale' else 'ols')
         self._fit_engine()
         self._build_dictionary()
         self.union_, self.trace_ = self._sieve_run(self.idx_s1)
         self.core_full_ = self._core_run(self.idx_s1, self.union_)
-        cert = self._certify_run(self.idx_s2, self.core_full_)
+        cert = self._certify_run(self.idx_s2, self.core_full_, self.idx_s1)
         self.core_, self.cert_dropped_ = cert['core'], cert['dropped']
         self.certified_, self.khat_, self.core_res_, self.cert_sel_ = cert['certified'], cert['khat'], cert['res'], cert['sel']
         self.gate_p_, self.variance_warning_ = np.asarray(cert['p'], float), cert['warn']
+        # gate_dof_: with the atom_scale gate, the degrees of freedom of each tested atom's t
+        # reference, one per member of core_ (nan where the atom could not be read). None otherwise.
+        self.gate_dof_ = cert['dof']
         # core_t_ is the gate's statistic on the normal scale. With the OLS gate it is the partial
-        # |t| of the S2 pass, as before. With the score gate it is the |z| that has the gate's
-        # p-value, so a certified atom sits above the bar z(khat) in the report and the figure.
+        # |t| of the S2 pass, as before. With the score gate and the atom_scale gate it is the |z|
+        # that has the gate's p-value, so a certified atom sits above the bar z(khat) in the report
+        # and the figure.
         if self.core_res_ is None: self.core_t_ = np.zeros(0)
-        elif self.gate_ == 'score': self.core_t_ = norm.isf(np.clip(self.gate_p_, 1e-300, 1.0) / 2)
+        elif self.gate_ in ('score', 'atom_scale'): self.core_t_ = norm.isf(np.clip(self.gate_p_, 1e-300, 1.0) / 2)
         else: self.core_t_ = np.abs(np.asarray(self.core_res_.tvalues)[1:])
         self._fit_cert_predictors()
         self._fit_halo()
@@ -574,17 +666,23 @@ class CertifiedDiscovery:
             Q[k] = v / n1; k += 1; keep.append(pos)
         return [core[pos] for pos in keep], dropped
 
-    def _certify_run(self, i2, core):
+    def _certify_run(self, i2, core, i1=None):
         core, dropped = self._basis_on(i2, core)
-        out = dict(core=core, dropped=dropped, certified=[], khat=0, res=None, sel=np.zeros(len(core), bool), p=np.zeros(0), warn=None)
+        out = dict(core=core, dropped=dropped, certified=[], khat=0, res=None, sel=np.zeros(len(core), bool), p=np.zeros(0), warn=None, dof=None)
         if not core: return out
         Z2 = self.Z[np.ix_(i2, np.array(core, int))].astype(np.float64)
         D = sm.add_constant(Z2, has_constant='add')
         res = sm.OLS(self.y[i2], D).fit()
-        pv = self._score_pvalues(self.y[i2], D) if self.gate_ == 'score' else np.asarray(res.pvalues)[1:]
+        dof = None
+        if self.gate_ == 'score': pv = self._score_pvalues(self.y[i2], D)
+        elif self.gate_ == 'atom_scale':
+            # the variance model is fitted on the proposal rows of this split (i1), never on i2
+            r1 = np.asarray(self.idx_s1 if i1 is None else i1, int)
+            pv, det = self._atom_scale_pvalues(self.y[i2], D, self.y[r1], sm.add_constant(self.Z[np.ix_(r1, np.array(core, int))].astype(np.float64), has_constant='add'), detail=True); dof = det['dof']
+        else: pv = np.asarray(res.pvalues)[1:]
         sel, khat = self._bh(pv, self.fdr_q)
         warn = self._variance_check(res, D, [self.atom_names_[j] for j in core]) if self.gate_ == 'ols' else None
-        out.update(certified=[core[i] for i in np.where(sel)[0]], khat=khat, res=res, sel=sel, p=pv, warn=warn)
+        out.update(certified=[core[i] for i in np.where(sel)[0]], khat=khat, res=res, sel=sel, p=pv, warn=warn, dof=dof)
         return out
 
     # ------------------------------------------------------------------ certified predictors
@@ -761,7 +859,7 @@ class CertifiedDiscovery:
             pm = rr.permutation(self.idx_train)
             u, _ = self._sieve_run(pm[n2:])
             co = self._core_run(pm[n2:], u)
-            ce = self._certify_run(pm[:n2], co)
+            ce = self._certify_run(pm[:n2], co, pm[n2:])
             sets.append(set(ce['certified']))
         Fset = sorted(set().union(*sets, set(self.certified_))) if sets else sorted(set(self.certified_))
         sub = self.idx_train[:min(8000, len(self.idx_train))]
@@ -790,8 +888,8 @@ class CertifiedDiscovery:
         res, sel = self.core_res_, self.cert_sel_
         rows = []
         self.alpha_sel_ = None
-        score = self.gate_ == 'score'
-        self.intervals_note_ = ('intervals withheld: on a 0/1 outcome the gate computes each p-value under the atom\'s own null (gate=score). The intervals come from the classical fit, whose single noise variance is what that gate replaces, so they are not quoted.' if score else None)
+        score = self.gate_ in ('score', 'atom_scale')
+        self.intervals_note_ = ('intervals withheld: on a 0/1 outcome the gate computes each p-value under the atom\'s own null (gate=score). The intervals come from the classical fit, whose single noise variance is what that gate replaces, so they are not quoted.' if self.gate_ == 'score' else ('intervals withheld: the gate reads each atom against its own noise scale (gate=atom_scale). The intervals come from the classical fit, whose single noise variance is what that gate replaces, so they are not quoted.' if score else None))
         if res is not None and sel.any():
             par = np.asarray(res.params)[1:]; se = np.asarray(res.bse)[1:]
             tv = np.asarray(res.tvalues)[1:]; pv = self.gate_p_
@@ -822,14 +920,14 @@ class CertifiedDiscovery:
         print('\n-- sieve (RS proposal on S1: nu=%.2f, R=%d, entry |t|>=%.1f) --' % (self.damping, self.rounds, self.entry_t))
         print(tabulate([[t['rnd'], t['new'], t['union'], fmt(t['s1_mse']), fmt(t['max_t'], 2)] for t in self.trace_], headers=['round', 'new', 'union', 'S1 mse', 'max |t|'], tablefmt='psql'))
         c = self.report_['certification']
-        print('\n-- certification (one OLS pass on S2, BH q=%.2f over %s) --' % (self.fdr_q, 'score p-values for a 0/1 outcome, variance under each atom\'s own null, saddlepoint tail' if self.gate_ == 'score' else 'partial-t'))
+        print('\n-- certification (one OLS pass on S2, BH q=%.2f over %s) --' % (self.fdr_q, 'score p-values for a 0/1 outcome, variance under each atom\'s own null, saddlepoint tail' if self.gate_ == 'score' else ('p-values with a noise scale per atom, t reference on each atom\'s own degrees of freedom' if self.gate_ == 'atom_scale' else 'partial-t')))
         print(tabulate([[c['pool'], c['union'], c['core'], c['k'], fmt(self.entry_t, 1), fmt(self.core_tmin, 1), fmt(d['z_k'], 2), fmt(d['zbar_core'], 2), fmt(d['zbar_pool'], 2), fmt(d['tbonf'], 2), fmt(d['min_cert_t'], 2), fmt(d['med_cert_t'], 2), fmt(d['max_cert_t'], 2)]], headers=['P', 'union', 'core', 'k cert', 'entry', 'use bar', 'z(khat)', 'zbar core', 'zbar pool', 'sqrt2lnP', 'min|t|', 'med|t|', 'max|t|'], tablefmt='psql'))
         if self.cert_dropped_:
             print('gate basis: %d of %d core members dropped before the S2 pass (no identified partial effect on S2, not tested); BH family = %d' % (len(self.cert_dropped_), len(self.core_full_), len(self.core_)))
             print(tabulate([[self.atom_names_[dd['atom']], ('' if dd['partner'] is None else self.atom_names_[dd['partner']]), fmt(dd['r'], 3), dd['why']] for dd in self.cert_dropped_], headers=['dropped', 'nearest kept member', 'r on S2', 'why'], tablefmt='psql'))
         vw = self.variance_warning_
         if vw is not None and vw['fired']:
-            print('WARNING, unequal noise variance: the squared S2 residuals vary with the tested atoms (%s, statistic %.1f on %d df, p = %.2e). The OLS gate assumes one noise variance for every row. Where the noise is larger the classical p-value is too small, so a certificate on an atom inside such a cell is suspect.%s' % (vw['test'], vw['stat'], vw['df'], vw['p'], (' Largest differences: ' + ', '.join('%s (%s)' % ad for ad in zip(vw['atoms'], vw['direction'])) + '.') if vw['atoms'] else ''))
+            print('WARNING, unequal noise variance: the squared S2 residuals vary with the tested atoms (%s, statistic %.1f on %d df, p = %.2e). The OLS gate assumes one noise variance for every row. Where the noise is larger the classical p-value is too small, so a certificate on an atom inside such a cell is suspect.%s gate=\'atom_scale\' reads each atom against its own noise scale.' % (vw['test'], vw['stat'], vw['df'], vw['p'], (' Largest differences: ' + ', '.join('%s (%s)' % ad for ad in zip(vw['atoms'], vw['direction'])) + '.') if vw['atoms'] else ''))
         if len(self.claims_):
             ivl = self.intervals_note_ is None
             print('\n-- certified claims (S2 one-pass partial effects; raw predicate scale; top 15 by p; %s) --' % (('selective intervals at alpha_sel = khat*q/m = %.3g, FCR' % self.alpha_sel_) if ivl else 't is the gate statistic on the normal scale'))

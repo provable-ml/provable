@@ -13,7 +13,7 @@ The gate is one selection-conditional OLS pass on the reserved half S2 with BH(q
 
 ## Key parameters (defaults)
 
-`fdr_q=0.10`, `rounds=4`, `entry_t=2.0`, `entry_cap=300`, `core_cap=120`, `core_tmin=1.0`, `n_cuts=8`, `cart_cuts=True`, `n_harvest=40`, `interactions=True` (shadow rule `conj_shadow=0.5`), `prune_support=0.005`, `prune_dup_r=0.98`, `gate='auto'`, `halo='auto'`, `refit_scope='train'`, `test_frac=0.25`, `s2_frac=0.5`, `stability_reps=0`, `xgb_params=None` (600 trees, lr .05, depth 6, hist, early stop 50), `seed=0`. The keywords that have a section below are described there, and the notes in the constructor of `CertifiedDiscovery` (`src/provable/sieve.py`) carry the same meanings beside the code.
+`fdr_q=0.10`, `rounds=4`, `entry_t=2.0`, `entry_cap=300`, `core_cap=120`, `core_tmin=1.0`, `n_cuts=8`, `cart_cuts=True`, `n_harvest=40`, `interactions=True` (shadow rule `conj_shadow=0.5`), `prune_support=0.005`, `prune_dup_r=0.98`, `gate='auto'` (opt-in `'atom_scale'`), `halo='auto'`, `refit_scope='train'`, `test_frac=0.25`, `s2_frac=0.5`, `stability_reps=0`, `xgb_params=None` (600 trees, lr .05, depth 6, hist, early stop 50), `seed=0`. The keywords that have a section below are described there, and the notes in the constructor of `CertifiedDiscovery` (`src/provable/sieve.py`) carry the same meanings beside the code.
 
 Binary `y ⊆ {0, 1}` runs as a linear probability model (the paper's Adult convention): MSE/Brier is the primary metric, AUC is also reported; predictions are not clipped to [0, 1]. The gate's p-value on such an outcome is described under [Gate on a 0/1 outcome](#gate-on-a-01-outcome).
 
@@ -62,13 +62,47 @@ What does not change: the dictionary, the proposal, the forward core, the tested
 - `t` is the gate's statistic on the normal scale: the z that has that p-value, with the sign of the effect. `core_t_` holds its absolute value, so a certified atom sits above the bar z(khat) in the report and the figure.
 - `ci_lo, ci_hi, ci_lo_sel, ci_hi_sel` are withheld (NaN). They come from the classical fit, whose single noise variance is what this gate replaces. The reason is printed with the claims and kept in `intervals_note_` and in `intervals` of the report's certification block.
 
-`gate_` on the object and `gate` in the certification block name the gate that ran (`'ols'` or `'score'`). `gate_p_` holds the p-values that went to BH, one per member of `core_`. The run record and the certificate's family record carry those p-values.
+`gate_` on the object and `gate` in the certification block name the gate that ran (`'ols'`, `'score'` or `'atom_scale'`). `gate_p_` holds the p-values that went to BH, one per member of `core_`. The run record and the certificate's family record carry those p-values.
 
 Every other outcome keeps the OLS gate, including an outcome in [0, 1] that is not 0/1. **`gate='ols'`** runs the gate of 0.13.0 and earlier on any outcome: same family, same p-values, same claims, intervals included. On a 0/1 outcome its FDR statement does not hold for the two kinds of atom described above. **`gate='score'`** refuses an outcome that is not 0/1.
 
 A run on a 0/1 outcome differs from 0.13.0 and earlier in its p-values, and so can differ in its claims.
 
-**Unequal variance on other outcomes.** The OLS gate still assumes one noise variance, and nothing here changes its p-values on a continuous outcome. When the OLS gate runs, the report carries one check of that assumption (`variance_warning_` on the object, `variance_warning` in the certification block): a studentized Breusch-Pagan test (Koenker 1981) of the squared S2 residuals on the tested atoms. At p <= 0.01 the printed report warns that certificates on atoms inside the cells where the noise is larger are suspect, and names up to three atoms whose cells differ most. The check changes no p-value and certifies nothing.
+**Unequal variance on other outcomes.** The OLS gate still assumes one noise variance, and nothing here changes its p-values on a continuous outcome. When the OLS gate runs, the report carries one check of that assumption (`variance_warning_` on the object, `variance_warning` in the certification block): a studentized Breusch-Pagan test (Koenker 1981) of the squared S2 residuals on the tested atoms. At p <= 0.01 the printed report warns that certificates on atoms inside the cells where the noise is larger are suspect, and names up to three atoms whose cells differ most. The check changes no p-value and certifies nothing. The gate of the next section reads each atom against its own noise scale.
+
+## Gate with a noise scale per atom
+
+**`gate='atom_scale'`** (keyword-only, opt-in, never chosen by `'auto'`). For an outcome that is not 0/1 and whose noise differs from row to row.
+
+The OLS gate reads every tested atom against one noise variance. When the noise is not the same on every row, that single number is wrong for most atoms, in both directions. An atom whose rows are noisier than average is read against too small a variance and passes more often than q allows. An atom whose rows are quieter is read against too large a variance and is under-credited. On a fixed design of 2,000 rows, a fifth of them at three times the noise, with nine cells of 25 to 80 rows and nothing to find, the OLS gate certifies something in 0.5055 of 2,000 draws at q = 0.10 (`tests/test_gate_atom_scale.py`).
+
+`'atom_scale'` keeps the estimate, the partial coefficient of the single S2 pass, and gives each atom its own standard error. The atom's noise is read twice.
+
+- **Its own reading.** The squared S2 residuals on the rows the atom leans on, each weighted by how much the coefficient leans on that row and corrected for leverage (the HC2 form). When the atom's cell is small this reading rests on few degrees of freedom. They are computed for each atom (the Bell-McCaffrey correction as in Imbens and Kolesar 2016).
+- **A variance model fitted on S1 only.** The squared residuals of the same regression on the S1 rows are regressed on the tested atoms. The fitted variances are carried to the S2 rows, floored at a quarter of their mean, and scaled so that their mean is the residual mean square of the S2 pass.
+
+The two readings are pooled as in the moderated t of Smyth (2004), with the model in the place of the prior. The model counts for the degrees of freedom that its own value for that atom rests on, cut down by how much the two readings disagree across the tested family beyond what their sampling noise explains. With fewer than five tested atoms the atom's own reading is used alone. The p-value is read on a Student t with the sum of the two degrees of freedom.
+
+On the design above this gate certifies something in 0.081 of the 2,000 draws. An atom of 300 rows inside the quiet rows reads 1.60 times higher than under the OLS gate, and one inside the noisy rows 0.53 times as high. The ratio of the pooled noise to the atom's own is 1.61 and 0.54.
+
+What does not change: the dictionary, the proposal, the forward core, the tested family, BH and the reported effect. The S2 outcomes are read once, as before. The S1 rows, which chose the family, also supply the variance model. They do not enter the estimate.
+
+What changes in the outputs:
+
+- `p` in `claims_` is the gate's p-value, and `t` is its statistic on the normal scale, as on a 0/1 outcome.
+- `ci_lo, ci_hi, ci_lo_sel, ci_hi_sel` are withheld (NaN), for the same reason as on a 0/1 outcome: they come from the classical fit, whose single noise variance is what this gate replaces. The reason is printed with the claims and kept in `intervals_note_`.
+- `gate_dof_` holds the degrees of freedom of each tested atom's t reference, one per member of `core_`. The certificate's family record carries `gate` (`'atom_scale'`) and those degrees of freedom as `dof`. A certificate issued under the other gates is unchanged.
+- The variance check is not run. It belongs to the OLS gate, and its printed warning now names this gate.
+
+What it costs, and where it does not help:
+
+- **Atoms in noisy rows can stop certifying.** An atom that passes the OLS gate because its rows are noisier than the pooled variance says no longer passes. That is the correction, not a side effect.
+- **Tail shape.** This gate corrects the scale of each statistic, not the shape of its tail. On a skewed outcome with one noise variance its small p-values are more frequent than those of the OLS gate: with centred exponential noise and cells of 30 to 60 rows among 1,500, 0.0171 of the null p-values fall at or under 0.01, against 0.0103 for the OLS gate. This is why `'auto'` does not choose it. On a heavy-tailed symmetric outcome it goes the other way: with Student t noise on 3 degrees of freedom, 0.0055 against 0.0142.
+- **Very quiet cells.** The model's variances are floored at a quarter of their mean. An atom whose rows are quieter than that is read against a variance that is too large in the model's share of the pooling, so the gate is conservative for it.
+- **Rows the fit passes through.** A row with leverage 1 has no residual to read. An atom with more than 1% of its weight on such rows gets p = 1.
+- **Cost.** The degrees of freedom take one pass over the rows per tested atom, on each half.
+
+`gate='atom_scale'` refuses an outcome whose values are all 0 or 1. That outcome has its own gate.
 
 ## Claims intervals
 
